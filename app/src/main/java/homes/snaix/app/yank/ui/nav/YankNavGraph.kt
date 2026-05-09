@@ -57,7 +57,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import homes.snaix.app.yank.R
 import homes.snaix.app.yank.YankApp
+import homes.snaix.app.yank.data.db.HistoryEntity
 import homes.snaix.app.yank.domain.capture.PipelineOutcome
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import homes.snaix.app.yank.ui.common.ProcessingCard
 import homes.snaix.app.yank.ui.detail.RecordDetailScreen
 import homes.snaix.app.yank.ui.notes.ManualNoteSheet
@@ -85,25 +89,31 @@ fun YankNavGraph() {
     val snackbarHostState = remember { SnackbarHostState() }
     val savedMsg = stringResource(R.string.recognize_saved)
 
-    LaunchedEffect(Unit) {
-        app.di.captureOutcomes.collect { outcome ->
-            if (outcome is PipelineOutcome.Success) {
-                snackbarHostState.showSnackbar(savedMsg)
-            }
-        }
-    }
-
     val deletedMsg = stringResource(R.string.snackbar_deleted)
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(Unit) {
-        app.di.deletedEntities.collect { entity ->
-            val result = snackbarHostState.showSnackbar(
-                message = deletedMsg,
-                actionLabel = undoLabel,
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                app.di.historyRepo.upsert(entity)
+        merge(
+            app.di.captureOutcomes
+                .filterIsInstance<PipelineOutcome.Success>()
+                .map { SnackbarEvent.Saved },
+            app.di.deletedEntities
+                .map { SnackbarEvent.Deleted(it) },
+        ).collect { event ->
+            // Undo has a short window; preempt any in-flight snackbar so the
+            // user actually sees the action button instead of waiting in queue.
+            snackbarHostState.currentSnackbarData?.dismiss()
+            when (event) {
+                SnackbarEvent.Saved -> snackbarHostState.showSnackbar(savedMsg)
+                is SnackbarEvent.Deleted -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = deletedMsg,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        app.di.historyRepo.upsert(event.entity)
+                    }
+                }
             }
         }
     }
@@ -238,3 +248,8 @@ private fun topTitle(currentRoute: String?): String =
     TopDest.entries.firstOrNull { it.route == currentRoute }
         ?.let { stringResource(it.labelRes) }
         .orEmpty()
+
+private sealed interface SnackbarEvent {
+    data object Saved : SnackbarEvent
+    data class Deleted(val entity: HistoryEntity) : SnackbarEvent
+}

@@ -20,7 +20,10 @@ class HistoryRepository(
     suspend fun upsert(entity: HistoryEntity) = historyDao.upsert(entity)
     suspend fun get(id: String): HistoryEntity? = historyDao.getById(id)
     suspend fun setArchived(id: String) = historyDao.setArchived(id)
-    suspend fun delete(id: String) = historyDao.deleteById(id)
+    suspend fun delete(id: String) {
+        historyDao.deleteById(id)
+        dedupDao.deleteByHistoryId(id)
+    }
     suspend fun deleteArchivedBefore(before: Long): Int = historyDao.deleteArchivedBefore(before)
 
     suspend fun updatePrimary(entity: HistoryEntity, newPrimary: String) {

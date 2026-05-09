@@ -23,4 +23,7 @@ interface DedupDao {
 
     @Query("SELECT * FROM dedup WHERE historyId = :historyId LIMIT 1")
     suspend fun findByHistoryId(historyId: String): DedupEntity?
+
+    @Query("DELETE FROM dedup WHERE historyId = :historyId")
+    suspend fun deleteByHistoryId(historyId: String)
 }

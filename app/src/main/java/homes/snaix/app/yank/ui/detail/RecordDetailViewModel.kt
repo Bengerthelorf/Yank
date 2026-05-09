@@ -33,13 +33,14 @@ class RecordDetailViewModel(
         }
     }
 
-    // Use appScope so the work survives popBackStack (which destroys this
-    // VM and would otherwise cancel viewModelScope between repo.delete and
-    // deletedBus.emit, leaving an undeletable row or a missed undo snackbar).
+    // Both run on appScope: callers (RecordDetailScreen) immediately invoke
+    // onBack(), which pops the destination and cancels viewModelScope before
+    // the suspend chain finishes. delete would lose the deletedBus.emit;
+    // archive would lose the repo.setArchived round-trip.
     fun delete() = appScope.launch {
         val entity = repo.get(id) ?: return@launch
         repo.delete(id)
         deletedBus.emit(entity)
     }
-    fun archive() = viewModelScope.launch { repo.setArchived(id) }
+    fun archive() = appScope.launch { repo.setArchived(id) }
 }
