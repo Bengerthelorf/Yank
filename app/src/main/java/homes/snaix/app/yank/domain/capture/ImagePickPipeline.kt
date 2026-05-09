@@ -3,10 +3,10 @@ package homes.snaix.app.yank.domain.capture
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import homes.snaix.app.yank.data.db.Source
-import java.nio.ByteBuffer
 
 class ImagePickPipeline(
     private val context: Context,
@@ -25,21 +25,28 @@ class ImagePickPipeline(
         return capture.process(downscaled, source = Source.IMAGE_PICK)
     }
 
-    private fun decodeBitmap(uri: Uri): Bitmap {
-        val bytes = readJpegOrRaw(uri)
-        check(bytes.isNotEmpty()) { "empty payload for $uri" }
-        return ImageDecoder.decodeBitmap(
-            ImageDecoder.createSource(ByteBuffer.wrap(bytes))
-        ) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
+    private fun decodeBitmap(uri: Uri): Bitmap = try {
+        decodeViaImageStack(uri)
+    } catch (image: Throwable) {
+        Log.w(TAG, "image stack failed for $uri, trying media stack", image)
+        runCatching { decodeViaMediaStack(uri) }
+            .getOrElse { media -> media.addSuppressed(image); throw media }
     }
 
-    private fun readJpegOrRaw(uri: Uri): ByteArray {
-        val resolver = context.contentResolver
-        resolver.openTypedAssetFileDescriptor(uri, "image/jpeg", null)?.use { afd ->
-            afd.createInputStream().use { return it.readBytes() }
+    private fun decodeViaImageStack(uri: Uri): Bitmap {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        return ImageDecoder.decodeBitmap(source) { d, _, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-        return resolver.openInputStream(uri).use {
-            checkNotNull(it) { "openInputStream returned null for $uri" }.readBytes()
+    }
+
+    private fun decodeViaMediaStack(uri: Uri): Bitmap {
+        val mmr = MediaMetadataRetriever()
+        try {
+            mmr.setDataSource(context, uri)
+            return checkNotNull(mmr.primaryImage) { "primaryImage null for $uri" }
+        } finally {
+            mmr.release()
         }
     }
 
