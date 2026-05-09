@@ -112,14 +112,14 @@
     <string name="swipe_action_delete">删除</string>
     <string name="swipe_action_archive">归档</string>
     <string name="swipe_action_pin">实时通知</string>
-
-    <!-- Undo deletion -->
-    <string name="action_undo">撤销</string>
-    <string name="snackbar_deleted">已删除</string>
     <string name="section_swipe">滑动手势</string>
     <string name="settings_swipe_left">左滑</string>
     <string name="settings_swipe_right">右滑</string>
     <string name="settings_swipe_hint">应用于记录和提醒。笔记始终左滑删除。</string>
+
+    <!-- Undo deletion -->
+    <string name="action_undo">撤销</string>
+    <string name="snackbar_deleted">已删除</string>
 
     <!-- Records empty states -->
     <string name="empty_filter_title">该筛选下没有记录</string>

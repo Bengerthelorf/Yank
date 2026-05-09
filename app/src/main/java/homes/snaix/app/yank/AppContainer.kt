@@ -17,12 +17,19 @@ import homes.snaix.app.yank.domain.routing.Router
 import homes.snaix.app.yank.domain.time.EventClock
 import homes.snaix.app.yank.domain.vlm.VlmClient
 import homes.snaix.app.yank.domain.zxing.ZxingDecoder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 class AppContainer(private val ctx: Context) {
+
+    // Process-scoped coroutine scope for fire-and-forget work that must
+    // outlive any single screen's lifecycle (e.g. delete-then-emit when the
+    // user pops back, where the source ViewModel is being torn down).
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob())
 
     val database: YankDatabase by lazy {
         Room.databaseBuilder(ctx, YankDatabase::class.java, "yank.db").build()
