@@ -10,7 +10,7 @@ data class ProgressConfig(
 )
 
 object ProgressStyleMapper {
-    fun configFor(r: Recognition, eventTime: Long?, pinTime: Long?, now: Long): ProgressConfig = when (r) {
+    fun configFor(r: Recognition, eventTime: Long?, pinTime: Long?, now: Long): ProgressConfig? = when (r) {
         is Recognition.Ticket, is Recognition.Todo -> {
             val anchor = eventTime
             if (anchor == null || pinTime == null) ProgressConfig(50, true, null, null)
@@ -20,6 +20,6 @@ object ProgressStyleMapper {
                 ProgressConfig(((elapsed * 100) / span).toInt(), false, anchor, pinTime)
             }
         }
-        else -> ProgressConfig(50, true, null, null)
+        else -> null
     }
 }
