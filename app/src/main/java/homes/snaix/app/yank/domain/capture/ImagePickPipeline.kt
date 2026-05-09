@@ -33,9 +33,6 @@ class ImagePickPipeline(
         ) { d, _, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }
     }
 
-    // Asks the provider to hand us JPEG (Google Photos transcodes iPhone
-    // HEIC server-side); falls back to raw bytes when the provider doesn't
-    // expose a JPEG variant.
     private fun readJpegOrRaw(uri: Uri): ByteArray {
         val resolver = context.contentResolver
         resolver.openTypedAssetFileDescriptor(uri, "image/jpeg", null)?.use { afd ->
