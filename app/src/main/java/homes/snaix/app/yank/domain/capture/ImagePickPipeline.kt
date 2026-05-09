@@ -3,9 +3,9 @@ package homes.snaix.app.yank.domain.capture
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
+import com.radzivon.bartoshyk.avif.coder.HeifCoder
 import homes.snaix.app.yank.data.db.Source
 import java.io.File
 
@@ -32,9 +32,9 @@ class ImagePickPipeline(
             return try {
                 decodeViaImageStack(file)
             } catch (image: Throwable) {
-                Log.w(TAG, "image stack failed for $uri, trying media stack", image)
-                runCatching { decodeViaMediaStack(file) }
-                    .getOrElse { media -> media.addSuppressed(image); throw media }
+                Log.w(TAG, "image stack failed for $uri, trying heif coder", image)
+                runCatching { decodeViaHeifCoder(file) }
+                    .getOrElse { heif -> heif.addSuppressed(image); throw heif }
             }
         } finally {
             file.delete()
@@ -58,15 +58,9 @@ class ImagePickPipeline(
         }
     }
 
-    private fun decodeViaMediaStack(file: File): Bitmap {
-        val mmr = MediaMetadataRetriever()
-        try {
-            mmr.setDataSource(file.absolutePath)
-            return checkNotNull(mmr.primaryImage) { "primaryImage null for ${file.name}" }
-        } finally {
-            mmr.release()
-        }
-    }
+    // libheif-backed: handles Apple HEIC variants the platform stack rejects.
+    private fun decodeViaHeifCoder(file: File): Bitmap =
+        HeifCoder().decode(file.readBytes())
 
     private fun downscaleIfNeeded(src: Bitmap, longEdgeMax: Int): Bitmap {
         val long = maxOf(src.width, src.height)

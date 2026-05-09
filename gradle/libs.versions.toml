@@ -20,6 +20,7 @@ zxing = "3.5.4"
 materialkolor = "3.0.1"
 timber = "5.0.1"
 coil = "2.7.0"
+avifCoder = "2.2.1"
 junit = "4.13.2"
 truth = "1.4.5"
 turbine = "1.2.1"
@@ -63,6 +64,7 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+avif-coder = { module = "io.github.awxkee:avif-coder", version.ref = "avifCoder" }
 junit = { module = "junit:junit", version.ref = "junit" }
 truth = { module = "com.google.truth:truth", version.ref = "truth" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
