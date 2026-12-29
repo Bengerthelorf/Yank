@@ -64,6 +64,7 @@ sealed class Recognition {
         val arrivalTime: String? = null,
         val seatNo: String? = null,
         // movie / generic
+        val title: String? = null,
         val store: String? = null,
         val movie: String? = null,
         val date: String? = null,

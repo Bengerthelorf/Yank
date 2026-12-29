@@ -2,10 +2,15 @@ package homes.snaix.app.yank.domain.capture
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.annotation.RequiresApi
 import android.graphics.ImageDecoder
 import android.net.Uri
-import android.util.Log
-import com.radzivon.bartoshyk.avif.coder.HeifCoder
+import homes.snaix.app.yank.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import homes.snaix.app.yank.data.db.Source
 import java.io.File
 
@@ -13,67 +18,79 @@ class ImagePickPipeline(
     private val context: Context,
     private val capture: CapturePipeline,
 ) {
-    suspend fun process(uri: Uri): PipelineOutcome {
+    suspend fun process(uri: Uri, localOnly: Boolean = false): PipelineOutcome {
         val bitmap = try {
-            decodeBitmap(uri)
-        } catch (e: Throwable) {
-            Log.e(TAG, "decode failed for $uri", e)
-            return PipelineOutcome.TransportFailure(
-                homes.snaix.app.yank.domain.vlm.VlmError.Http(-1, e.message ?: "image unreadable")
-            )
+            withContext(Dispatchers.IO) { decodeBitmap(uri) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return PipelineOutcome.Failure(R.string.error_image_unreadable)
         }
-        val downscaled = downscaleIfNeeded(bitmap, longEdgeMax = 1600)
-        return capture.process(downscaled, source = Source.IMAGE_PICK)
+        val downscaled = withContext(Dispatchers.Default) { downscaleIfNeeded(bitmap, longEdgeMax = 2000) }
+        return capture.process(downscaled, source = Source.IMAGE_PICK, localOnly = localOnly)
     }
 
     private fun decodeBitmap(uri: Uri): Bitmap {
-        val file = cacheToTempFile(uri)
+        require(uri.scheme == "content")
+        val file = File.createTempFile("imgpick_", ".bin", context.cacheDir)
         try {
-            return try {
-                decodeViaImageStack(file)
-            } catch (image: Throwable) {
-                Log.w(TAG, "image stack failed for $uri, trying heif coder", image)
-                runCatching { decodeViaHeifCoder(file) }
-                    .getOrElse { heif -> heif.addSuppressed(image); throw heif }
+            // A sharing app may supply a stream of unknown length. Bound the temporary copy.
+            checkNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n == -1) break
+                        total += n
+                        require(n > 0 && total <= 48L * 1024 * 1024)
+                        output.write(buffer, 0, n)
+                    }
+                    require(total > 0)
+                }
             }
+            return decodeSystemImage(file)
         } finally {
             file.delete()
         }
     }
 
-    private fun cacheToTempFile(uri: Uri): File {
-        val tmp = File.createTempFile("imgpick_", ".bin", context.cacheDir)
-        context.contentResolver.openInputStream(uri).use {
-            checkNotNull(it) { "openInputStream returned null for $uri" }
-            tmp.outputStream().use { out -> it.copyTo(out) }
+    internal fun decodeSystemImage(file: File): Bitmap =
+        if (Build.VERSION.SDK_INT >= 28) decodeViaImageStack(file) else decodeLegacy(file)
+
+    private fun decodeLegacy(file: File): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val side = maxOf(bounds.outWidth, bounds.outHeight)
+        val options = BitmapFactory.Options().apply {
+            while (side / inSampleSize.coerceAtLeast(1) > 3000) {
+                inSampleSize = inSampleSize.coerceAtLeast(1) * 2
+            }
         }
-        check(tmp.length() > 0) { "downloaded $uri is empty" }
-        return tmp
+        return checkNotNull(BitmapFactory.decodeFile(file.path, options))
     }
 
+    @RequiresApi(28)
     private fun decodeViaImageStack(file: File): Bitmap {
         val source = ImageDecoder.createSource(file)
-        return ImageDecoder.decodeBitmap(source) { d, _, _ ->
+        return ImageDecoder.decodeBitmap(source) { d, info, _ ->
+            val size = info.size
+            val ratio = 2000f / maxOf(size.width, size.height)
+            if (ratio < 1f) d.setTargetSize(
+                (size.width * ratio).toInt().coerceAtLeast(1), (size.height * ratio).toInt().coerceAtLeast(1)
+            )
             d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
     }
-
-    // libheif-backed: handles Apple HEIC variants the platform stack rejects.
-    private fun decodeViaHeifCoder(file: File): Bitmap =
-        HeifCoder().decode(file.readBytes())
 
     private fun downscaleIfNeeded(src: Bitmap, longEdgeMax: Int): Bitmap {
         val long = maxOf(src.width, src.height)
         if (long <= longEdgeMax) return src
         val scale = longEdgeMax.toFloat() / long
-        val w = (src.width * scale).toInt()
-        val h = (src.height * scale).toInt()
+        val w = (src.width * scale).toInt().coerceAtLeast(1)
+        val h = (src.height * scale).toInt().coerceAtLeast(1)
         val out = Bitmap.createScaledBitmap(src, w, h, true)
         if (out !== src) src.recycle()
         return out
-    }
-
-    companion object {
-        private const val TAG = "ImagePickPipeline"
     }
 }

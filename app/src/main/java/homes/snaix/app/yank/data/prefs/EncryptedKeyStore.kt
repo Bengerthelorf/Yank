@@ -7,7 +7,7 @@ import androidx.security.crypto.MasterKey
 
 class EncryptedKeyStore(context: Context) {
 
-    private val prefs: SharedPreferences = run {
+    private val prefs: SharedPreferences by lazy {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
@@ -20,11 +20,23 @@ class EncryptedKeyStore(context: Context) {
         )
     }
 
-    fun getApiKey(): String? = prefs.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() }
+    // Keep the original encrypted entry bound to its pre-upgrade endpoint.
+    @Synchronized private fun name(base: String): String {
+        val endpoint = base.trim().trimEnd('/')
+        val original = prefs.getString("initial_endpoint", null)
+        if (original == null) {
+            prefs.edit().putString("initial_endpoint", endpoint).apply()
+            return KEY_API_KEY
+        }
+        return if (endpoint == original) KEY_API_KEY else "$KEY_API_KEY:$endpoint"
+    }
 
-    fun setApiKey(value: String?) {
+    fun getApiKey(base: String): String? = prefs.getString(name(base), null)?.takeIf { it.isNotBlank() }
+
+    fun setApiKey(base: String, value: String?) {
+        val key = name(base)
         prefs.edit().apply {
-            if (value.isNullOrBlank()) remove(KEY_API_KEY) else putString(KEY_API_KEY, value)
+            if (value.isNullOrBlank()) remove(key) else putString(key, value)
         }.apply()
     }
 

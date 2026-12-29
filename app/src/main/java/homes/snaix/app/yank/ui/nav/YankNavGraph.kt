@@ -1,255 +1,183 @@
 package homes.snaix.app.yank.ui.nav
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.toShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import android.os.Bundle
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
+import androidx.core.view.MenuProvider
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.widget.SearchView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import dev.oneuiproject.oneui.R as Oui
+import dev.oneuiproject.oneui.layout.ToolbarLayout
+import homes.snaix.app.yank.MainActivity
 import homes.snaix.app.yank.R
-import homes.snaix.app.yank.YankApp
-import homes.snaix.app.yank.data.db.HistoryEntity
-import homes.snaix.app.yank.domain.capture.PipelineOutcome
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import homes.snaix.app.yank.ui.common.ProcessingCard
+import homes.snaix.app.yank.ui.common.newCode
+import homes.snaix.app.yank.ui.common.newReminder
 import homes.snaix.app.yank.ui.detail.RecordDetailScreen
-import homes.snaix.app.yank.ui.notes.ManualNoteSheet
-import homes.snaix.app.yank.ui.notes.NotesScreen
-import homes.snaix.app.yank.ui.notes.NotesViewModel
-import homes.snaix.app.yank.ui.records.RecordsScreen
-import homes.snaix.app.yank.ui.reminders.RemindersScreen
-import homes.snaix.app.yank.ui.settings.SettingsScreen
-import kotlinx.coroutines.launch
+import homes.snaix.app.yank.ui.notes.noteEditor
+import homes.snaix.app.yank.ui.records.HistoryScreen
+import homes.snaix.app.yank.ui.theme.icon
 
-private const val DetailRoute = "detail/{id}"
-private fun detailRouteFor(id: String) = "detail/$id"
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun YankNavGraph() {
-    val nav = rememberNavController()
-    val backStack by nav.currentBackStackEntryAsState()
-    val currentRoute = backStack?.destination?.route
-
-    val app = LocalContext.current.applicationContext as YankApp
-    val scope = rememberCoroutineScope()
-
-    var processingCount by remember { mutableIntStateOf(0) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val savedMsg = stringResource(R.string.recognize_saved)
-
-    val deletedMsg = stringResource(R.string.snackbar_deleted)
-    val undoLabel = stringResource(R.string.action_undo)
-    LaunchedEffect(Unit) {
-        merge(
-            app.di.captureOutcomes
-                .filterIsInstance<PipelineOutcome.Success>()
-                .map { SnackbarEvent.Saved },
-            app.di.deletedEntities
-                .map { SnackbarEvent.Deleted(it) },
-        ).collect { event ->
-            // Undo has a short window; preempt any in-flight snackbar so the
-            // user actually sees the action button instead of waiting in queue.
-            snackbarHostState.currentSnackbarData?.dismiss()
-            when (event) {
-                SnackbarEvent.Saved -> snackbarHostState.showSnackbar(savedMsg)
-                is SnackbarEvent.Deleted -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = deletedMsg,
-                        actionLabel = undoLabel,
-                        duration = SnackbarDuration.Short,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        app.di.historyRepo.upsert(event.entity)
-                    }
-                }
-            }
-        }
-    }
-
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                processingCount++
-                try {
-                    val outcome = app.di.imagePickPipeline.process(uri)
-                    app.di.captureOutcomeBus.emit(outcome)
-                } finally {
-                    processingCount--
-                }
-            }
-        }
-    }
-
-    val notesVm: NotesViewModel = viewModel(factory = viewModelFactory {
-        initializer { NotesViewModel(app.di.historyRepo, app.di.deletedBus) }
-    })
-    var showNoteSheet by remember { mutableStateOf(false) }
-
-    val isTopLevel = TopDest.entries.any { it.route == currentRoute }
-    val isDetail = currentRoute == DetailRoute
-
-    val openDetail: (String) -> Unit = { id -> nav.navigate(detailRouteFor(id)) }
-
-    val trailingFab: (@Composable RowScope.() -> Unit)? = when (currentRoute) {
-        TopDest.Records.route -> {
-            {
-                FilledIconButton(
-                    onClick = { pickImage.launch("image/*") },
-                    modifier = Modifier.size(60.dp).padding(4.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                    ),
-                ) { Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.action_pick_image)) }
-            }
-        }
-        TopDest.Notes.route -> {
-            {
-                FilledIconButton(
-                    onClick = { showNoteSheet = true },
-                    modifier = Modifier.size(60.dp).padding(4.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                    ),
-                ) { Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.action_new_note)) }
-            }
-        }
-        else -> null
-    }
-
-    Scaffold(
-        topBar = {
+internal class YankNavGraph(private val host: MainActivity) {
+    private val root = host.findViewById<ToolbarLayout>(R.id.toolbar_layout)
+    private val bar = host.findViewById<BottomNavigationView>(R.id.navigation)
+    private val manager = host.supportFragmentManager
+    private var tab = TopDest.Records
+    private var detail: String? = null
+    private val expanded = mutableMapOf<TopDest, Boolean>()
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
             when {
-                isTopLevel -> TopAppBar(title = { Text(topTitle(currentRoute)) })
-                isDetail -> TopAppBar(
-                    title = { Text(stringResource(R.string.detail_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = { nav.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
-                        }
-                    },
-                )
-                else -> TopAppBar(title = { Text("") })
-            }
-        },
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = BottomNavReservedHeight),
-            ) { Snackbar(it) }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            NavHost(
-                nav,
-                startDestination = TopDest.Records.route,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                composable(TopDest.Records.route)   { RecordsScreen(onOpenDetail = openDetail) }
-                composable(TopDest.Notes.route)     { NotesScreen(onOpenDetail = openDetail) }
-                composable(TopDest.Reminders.route) { RemindersScreen(onOpenDetail = openDetail) }
-                composable(TopDest.Settings.route)  { SettingsScreen() }
-                composable(
-                    DetailRoute,
-                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
-                ) { entry ->
-                    RecordDetailScreen(
-                        entityId = entry.arguments!!.getString("id")!!,
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-            }
-            AnimatedVisibility(
-                visible = isTopLevel && processingCount > 0,
-                enter = slideInVertically { -it } + fadeIn(),
-                exit = slideOutVertically { -it } + fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
-            ) {
-                ProcessingCard()
-            }
-            if (isTopLevel) {
-                BottomNav(
-                    navController = nav,
-                    trailingFab = trailingFab,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
-                )
+                root.isSearchMode -> endSearch()
+                detail != null -> leaveDetail()
+                else -> select(R.id.records)
             }
         }
     }
 
-    if (showNoteSheet) {
-        ManualNoteSheet(
-            onDismiss = { showNoteSheet = false },
-            onSave = notesVm::saveManualNote,
-        )
+    fun start(state: Bundle?) {
+        host.onBackPressedDispatcher.addCallback(host, back)
+        tab = TopDest.forId(state?.getInt("tab") ?: R.id.records)
+        detail = state?.getString("detail")
+        TopDest.entries.forEach { expanded[it] = state?.getBoolean(it.name, true) ?: true }
+        host.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                if (detail == null) manager.primaryNavigationFragment?.let { menu.configureActions(it) }
+            }
+            override fun onMenuItemSelected(menuItem: MenuItem) = false
+        })
+        bar.selectedItemId = tab.id
+        bar.setOnItemSelectedListener { item ->
+            if (manager.isStateSaved) return@setOnItemSelectedListener false
+            val target = TopDest.forId(item.itemId)
+            if (target != tab || detail != null) {
+                rememberPosition()
+                tab = target
+                detail = null
+                render()
+            }
+            true
+        }
+        render()
+        val search = state?.getString("search")
+        val screen = manager.primaryNavigationFragment
+        if (screen is HistoryScreen && search != null) {
+            screen.search(search)
+            beginSearch(screen)
+        }
     }
-}
 
-@Composable
-private fun topTitle(currentRoute: String?): String =
-    TopDest.entries.firstOrNull { it.route == currentRoute }
-        ?.let { stringResource(it.labelRes) }
-        .orEmpty()
+    fun save(out: Bundle) {
+        out.putInt("tab", tab.id)
+        out.putString("detail", detail)
+        if (root.isSearchMode) {
+            out.putString("search", (manager.primaryNavigationFragment as? HistoryScreen)?.query.orEmpty())
+        }
+        if (detail == null && !root.isSearchMode) expanded[tab] = root.isExpanded
+        expanded.forEach { (destination, value) -> out.putBoolean(destination.name, value) }
+    }
 
-private sealed interface SnackbarEvent {
-    data object Saved : SnackbarEvent
-    data class Deleted(val entity: HistoryEntity) : SnackbarEvent
+    fun select(id: Int) {
+        leaveDetail()
+        bar.selectedItemId = id
+    }
+
+    private fun rememberPosition() {
+        if (detail == null && !root.isSearchMode) expanded[tab] = root.isExpanded
+        if (root.isSearchMode) root.endSearchMode()
+    }
+
+    fun showDetail(id: String) {
+        if (manager.isStateSaved || detail == id) return
+        rememberPosition()
+        detail = id
+        render()
+    }
+
+    fun leaveDetail() {
+        if (detail == null || manager.isStateSaved) return
+        detail = null
+        render()
+    }
+
+    private fun render() {
+        val id = detail
+        val tag = if (id == null) tab.name else "detail/$id"
+        val destination = manager.findFragmentByTag(tag) ?: if (id == null) tab.create()
+            else RecordDetailScreen.newInstance(id)
+        val transaction = manager.beginTransaction().setReorderingAllowed(true)
+        manager.fragments.filter { it.id == R.id.destination && it !== destination }.forEach { other ->
+            if (other is RecordDetailScreen) transaction.remove(other)
+            else transaction.hide(other).setMaxLifecycle(other, Lifecycle.State.STARTED)
+        }
+        if (!destination.isAdded) transaction.add(R.id.destination, destination, tag)
+        else transaction.show(destination)
+        transaction.setMaxLifecycle(destination, Lifecycle.State.RESUMED)
+            .setPrimaryNavigationFragment(destination).commitNow()
+        back.isEnabled = id != null || tab != TopDest.Records
+        bar.isVisible = id == null
+        root.showNavigationButtonAsBack = id != null
+        root.showNavigationButton = id != null
+        root.setNavigationButtonTooltip(host.getString(R.string.back))
+        root.setNavigationButtonOnClickListener { leaveDetail() }
+        root.setTitle(host.getString(if (id != null) R.string.detail_title else tab.title))
+        root.setExpanded(id == null && expanded[tab] != false, false)
+        host.invalidateOptionsMenu()
+    }
+
+    private fun Menu.action(label: Int, image: Int, primary: Boolean = false, click: () -> Unit) {
+        add(Menu.NONE, label, Menu.NONE, label).apply {
+            icon = host.icon(image)
+            setShowAsAction(if (primary || host.resources.configuration.screenWidthDp >= 360)
+                MenuItem.SHOW_AS_ACTION_ALWAYS else MenuItem.SHOW_AS_ACTION_IF_ROOM)
+            setOnMenuItemClickListener { click(); true }
+        }
+    }
+
+    private fun Menu.configureActions(screen: Fragment) {
+        if (screen is HistoryScreen && tab != TopDest.Reminders) {
+            action(R.string.search, Oui.drawable.ic_oui_search) { beginSearch(screen) }
+        }
+        when (tab) {
+            TopDest.Records -> {
+                action(R.string.action_pick_image, Oui.drawable.ic_oui_image_outline, click = host::pickImage)
+                action(R.string.action_new_code, Oui.drawable.ic_oui_add, true, host::newCode)
+            }
+            TopDest.Notes -> action(R.string.action_new_note, Oui.drawable.ic_oui_edit, true) { host.noteEditor() }
+            TopDest.Reminders -> action(R.string.action_new_reminder, Oui.drawable.ic_oui_add, true, host::newReminder)
+            TopDest.Settings -> Unit
+        }
+    }
+
+    fun endSearch() {
+        if (root.isSearchMode) root.endSearchMode()
+    }
+
+    private fun beginSearch(screen: HistoryScreen) {
+        expanded[tab] = root.isExpanded
+        root.startSearchMode(object : ToolbarLayout.SearchModeListener {
+            override fun onSearchModeToggle(searchView: SearchView, isActive: Boolean) {
+                if (isActive) {
+                    searchView.queryHint = host.getString(R.string.search)
+                    searchView.setQuery(screen.query.orEmpty(), false)
+                } else {
+                    screen.search(null)
+                }
+            }
+            override fun onQueryTextChange(newText: String): Boolean {
+                screen.search(newText)
+                return true
+            }
+            override fun onQueryTextSubmit(query: String): Boolean {
+                WindowCompat.getInsetsController(host.window, root).hide(WindowInsetsCompat.Type.ime())
+                return true
+            }
+        }, ToolbarLayout.SearchModeOnBackBehavior.DISMISS)
+    }
 }

@@ -1,26 +1,17 @@
 package homes.snaix.app.yank.ui.common
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.ui.graphics.vector.ImageVector
+import dev.oneuiproject.oneui.R as Oui
 import homes.snaix.app.yank.R
 
-// Enum names are persisted as the swipe-config wire format. Renaming a value
-// without a migration would break already-stored "Delete" / "Pin" keys.
-enum class SwipeAction(
-    val icon: ImageVector,
-    @StringRes val labelRes: Int,
-) {
-    Delete(Icons.Outlined.DeleteOutline, R.string.swipe_action_delete),
-    Archive(Icons.Outlined.Archive, R.string.swipe_action_archive),
-    Pin(Icons.Outlined.NotificationsActive, R.string.swipe_action_pin);
+// Names are persisted by DataStore.
+enum class SwipeAction(@DrawableRes val icon: Int, @StringRes val labelRes: Int) {
+    Delete(Oui.drawable.ic_oui_delete_outline, R.string.swipe_action_delete),
+    Archive(Oui.drawable.ic_oui_inbox_outline, R.string.swipe_action_archive),
+    Pin(Oui.drawable.ic_oui_pin_outline, R.string.swipe_action_pin);
 
     companion object {
-        // Unknown key disables the swipe; renaming an entry must not crash
-        // existing installs whose DataStore still holds the old name.
-        fun fromKey(key: String?): SwipeAction? = entries.firstOrNull { it.name == key }
+        fun fromKey(key: String?) = entries.firstOrNull { it.name == key }
     }
 }

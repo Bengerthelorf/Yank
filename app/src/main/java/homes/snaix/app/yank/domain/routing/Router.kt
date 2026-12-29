@@ -17,6 +17,12 @@ import homes.snaix.app.yank.domain.time.EventClock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
+import homes.snaix.app.yank.domain.schema.codes
+import homes.snaix.app.yank.domain.schema.recognition
+import homes.snaix.app.yank.domain.schema.storedCodes
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 
 interface PinPublisher {
@@ -28,6 +34,9 @@ interface PinScheduler {
     suspend fun scheduleArchive(historyId: String, archiveAt: Long, notificationId: Int)
     suspend fun scheduleTodoPin(historyId: String, pinTime: Long, notificationId: Int)
     suspend fun cancelTodo(historyId: String)
+    suspend fun cancelRefresh(historyId: String)
+    suspend fun cancelArchive(historyId: String)
+    suspend fun scheduleRefresh(historyId: String, delay: Long, notificationId: Int)
 }
 
 class Router(
@@ -40,102 +49,184 @@ class Router(
     private val json: Json = RecognitionJson,
 ) {
 
+    // One application-scoped router serializes actions with worker callbacks.
+    // A worker queued before an edit, dismissal or archive must re-read the current row.
+    private val mutations = Mutex()
+
+    private suspend fun allocateId(): Int {
+        var id: Int
+        do { id = nextNotificationId() } while (repo.hasNotification(id))
+        return id
+    }
+
     suspend fun route(
         results: List<Recognition>,
         screenshotPath: String?,
         zxingPayloads: List<String>,
         source: Source,
-    ): List<ResultEvent> = results.map { route(it, screenshotPath, zxingPayloads, source) }
-
-    private suspend fun route(
-        r: Recognition,
-        screenshotPath: String?,
-        zxingPayloads: List<String>,
-        source: Source,
-    ): ResultEvent {
-        val key = dedupKey(r)
-        val tNow = now()
-        val existing = repo.findFreshDedup(key, tNow - Defaults.DEDUP_WINDOW_MS)
-        val nid = existing?.notificationId ?: nextNotificationId()
-        val historyId = existing?.historyId ?: UUID.randomUUID().toString()
-
-        val eventTimeMs = computeEventTime(r)
-        val archiveAtMs = computeArchiveAt(r, tNow, eventTimeMs)
-
-        val entity = HistoryEntity(
-            id = historyId,
-            type = r.type,
-            displayPrimary = r.displayPrimary(),
-            displaySecondary = r.displaySecondary(),
-            rawText = r.rawTextBlob(),
-            rawJson = json.encodeToString(r),
-            zxingPayloads = zxingPayloads.takeIf { it.isNotEmpty() }?.joinToString(","),
-            screenshotPath = screenshotPath,
-            createdAt = tNow,
-            eventTime = eventTimeMs,
-            archiveAt = archiveAtMs,
-            // A Todo whose date/time can't be parsed is treated as already-archived: we
-            // never publish a Pin for an unscheduleable item, but we keep the row so the
-            // user can see the model's output and re-capture.
-            archived = (r is Recognition.Todo && (eventTimeMs == null || eventTimeMs < tNow)),
-            source = source,
-        )
-        repo.upsert(entity)
-        if (existing == null) repo.insertDedup(DedupEntity(key, nid, historyId, tNow))
-        else repo.touchDedup(key, tNow)
-
-        return when (r) {
-            is Recognition.Note -> ResultEvent.NoteSaved(historyId)
-            is Recognition.Todo -> {
-                if (entity.archived) {
-                    ResultEvent.TodoArchivedExpired(historyId)
-                } else {
-                    val pinAt = clock.pinTime(eventTimeMs!!, r.pinLeadMinutes)
-                    if (pinAt <= tNow) {
-                        publisher.publish(entity, nid, r, zxingPayloads.firstOrNull())
-                        scheduler.scheduleArchive(historyId, archiveAtMs, nid)
-                        ResultEvent.PinPublished(historyId, nid)
-                    } else {
-                        scheduler.cancelTodo(historyId)
-                        scheduler.scheduleTodoPin(historyId, pinAt, nid)
-                        scheduler.scheduleArchive(historyId, archiveAtMs, nid)
-                        ResultEvent.TodoScheduled(historyId, pinAt)
-                    }
-                }
-            }
-            else -> {
-                publisher.publish(entity, nid, r, zxingPayloads.firstOrNull())
-                scheduler.scheduleArchive(historyId, archiveAtMs, nid)
-                if (existing == null) ResultEvent.PinPublished(historyId, nid)
-                else ResultEvent.DedupReplaced(historyId, nid)
-            }
+    ): List<ResultEvent> = mutations.withLock {
+        results.map { r ->
+            // A QR in a multi-order screenshot cannot safely be assigned to every order.
+            val codes = if (results.size == 1) zxingPayloads else zxingPayloads.filter { it == r.displayPrimary() }
+            save(r, screenshotPath, codes, source)
         }
     }
 
-    suspend fun repin(entity: HistoryEntity) {
-        if (entity.type == "notes") return
-        val r = json.decodeFromString<Recognition>(entity.rawJson)
-        val payload = entity.zxingPayloads?.split(',')?.firstOrNull()
-        val tNow = now()
-        val archiveAtMs = computeArchiveAt(r, tNow, computeEventTime(r))
+    private suspend fun save(
+        r: Recognition, screenshotPath: String?, codes: List<String>, source: Source,
+    ): ResultEvent {
+        val key = dedupKey(r)
+        val time = now()
+        val existing = repo.findFreshDedup(key, time - Defaults.DEDUP_WINDOW_MS)
+        val id = existing?.historyId ?: UUID.randomUUID().toString()
+        val event = computeEventTime(r)
+        val expired = r is Recognition.Todo && (event == null || event < time)
+        val start = when {
+            expired || r is Recognition.Note -> null
+            r is Recognition.Todo -> clock.pinTime(requireNotNull(event), r.pinLeadMinutes.coerceAtLeast(0))
+            else -> time
+        }
+        val nid = existing?.notificationId ?: if (start != null) allocateId() else null
+        val entity = HistoryEntity(
+            id = id, type = r.type, displayPrimary = r.displayPrimary(),
+            displaySecondary = r.displaySecondary(), rawText = r.rawTextBlob(),
+            rawJson = json.encodeToString(r), zxingPayloads = codes.storedCodes(),
+            screenshotPath = screenshotPath, createdAt = time, eventTime = event,
+            archiveAt = computeArchiveAt(r, time, event), archived = expired, source = source,
+            notificationId = nid, pinAt = start,
+        )
+        if (existing != null) cancelJobs(id)
+        repo.upsert(entity)
+        if (nid != null) repo.insertDedup(DedupEntity(key, nid, id, time))
+        if (r is Recognition.Note) return ResultEvent.NoteSaved(id)
+        if (expired) {
+            if (nid != null) publisher.cancel(nid)
+            return ResultEvent.TodoArchivedExpired(id)
+        }
+        schedule(entity, r, time)
+        return when {
+            start != null && start > time -> ResultEvent.TodoScheduled(id, start)
+            existing != null -> ResultEvent.DedupReplaced(id, existing.notificationId)
+            else -> ResultEvent.PinPublished(id, requireNotNull(nid))
+        }
+    }
 
-        // Reuse the entity's existing notification id so the platform updates
-        // the visible notification in place rather than posting a duplicate,
-        // and so the dedup table stays consistent with what's on screen.
-        val existing = repo.findDedupByHistoryId(entity.id)
-        val nid = existing?.notificationId ?: nextNotificationId()
-        if (existing == null) {
-            repo.insertDedup(DedupEntity(dedupKey(r), nid, entity.id, tNow))
+    private suspend fun cancelJobs(id: String) {
+        scheduler.cancelTodo(id)
+        scheduler.cancelRefresh(id)
+        scheduler.cancelArchive(id)
+    }
+
+    private suspend fun schedule(entity: HistoryEntity, r: Recognition, time: Long) {
+        val nid = entity.notificationId ?: return
+        if (entity.archived) return
+        if (r !is Recognition.Note) scheduler.scheduleArchive(entity.id, entity.archiveAt, nid)
+        val start = entity.pinAt ?: return
+        if (start > time) {
+            publisher.cancel(nid)
+            scheduler.scheduleTodoPin(entity.id, start, nid)
+        } else {
+            publish(entity, r, time)
+        }
+    }
+
+    private suspend fun publish(entity: HistoryEntity, r: Recognition, time: Long) {
+        val nid = entity.notificationId ?: return
+        publisher.publish(entity, nid, r, entity.codes().firstOrNull())
+        val remaining = (entity.eventTime ?: return) - time
+        if (remaining <= 0) return
+        val interval = if (remaining > 3_600_000) 600_000L else 60_000L
+        scheduler.scheduleRefresh(entity.id, minOf(interval, remaining), nid)
+    }
+
+    suspend fun refresh(id: String, notificationId: Int) = mutations.withLock {
+        val entity = repo.get(id) ?: return@withLock
+        val time = now()
+        if (entity.archived || entity.notificationId != notificationId ||
+            entity.pinAt == null || entity.pinAt > time || entity.archiveAt <= time) return@withLock
+        entity.recognition()?.let { publish(entity, it, time) }
+    }
+
+    suspend fun redrawPins() = mutations.withLock {
+        val time = now()
+        repo.observeReminders().first().forEach { item ->
+            val nid = item.notificationId ?: return@forEach
+            val r = item.recognition() ?: return@forEach
+            if (item.pinAt != null && item.pinAt <= time && item.archiveAt > time)
+                publisher.publish(item, nid, r, item.codes().firstOrNull())
+        }
+    }
+
+    suspend fun repin(id: String) = mutations.withLock {
+        val entity = repo.get(id) ?: return@withLock
+        val r = entity.recognition() ?: return@withLock
+        val time = now()
+        val updated = entity.copy(
+            archived = false, notificationId = entity.notificationId ?: allocateId(), pinAt = time,
+            archiveAt = computeArchiveAt(r, time, entity.eventTime?.takeIf { it > time }),
+        )
+        cancelJobs(id)
+        repo.upsert(updated)
+        schedule(updated, r, time)
+    }
+
+    suspend fun stop(id: String, archive: Boolean, expectedId: Int? = null, automatic: Boolean = false) =
+        mutations.withLock {
+            val entity = repo.get(id) ?: return@withLock
+            if (expectedId != null && entity.notificationId != expectedId) return@withLock
+            if (automatic && entity.archiveAt > now()) return@withLock
+            val shouldArchive = archive && entity.type != "notes"
+            if (shouldArchive) repo.setArchived(id) else repo.upsert(entity.copy(pinAt = null))
+            entity.notificationId?.let { publisher.cancel(it) }
+            scheduler.cancelTodo(id)
+            scheduler.cancelRefresh(id)
+            if (shouldArchive && !automatic) scheduler.cancelArchive(id)
         }
 
-        // Kill any queued TodoPinWorker so it doesn't fire later and post a
-        // second notification on the same id.
-        if (r is Recognition.Todo) scheduler.cancelTodo(entity.id)
+    suspend fun delete(id: String): HistoryEntity? = mutations.withLock {
+        val entity = repo.get(id) ?: return@withLock null
+        repo.delete(id)
+        entity.notificationId?.let { publisher.cancel(it) }
+        cancelJobs(id)
+        entity
+    }
 
-        val updated = entity.copy(archived = false, archiveAt = archiveAtMs)
-        if (updated != entity) repo.upsert(updated)
-        publisher.publish(updated, nid, r, payload)
-        scheduler.scheduleArchive(entity.id, archiveAtMs, nid)
+    suspend fun restore(entity: HistoryEntity) = mutations.withLock {
+        if (repo.get(entity.id) != null) return@withLock
+        val time = now()
+        val expired = entity.archiveAt <= time
+        val restored = if (expired) entity.copy(archived = true, pinAt = null) else entity
+        repo.upsert(restored)
+        val r = restored.recognition() ?: return@withLock
+        if (!restored.archived && restored.notificationId != null && r !is Recognition.Note) {
+            val key = dedupKey(r)
+            if (repo.findFreshDedup(key, 0) == null) {
+                repo.insertDedup(DedupEntity(key, restored.notificationId, restored.id, restored.createdAt))
+            }
+        }
+        schedule(restored, r, time)
+    }
+
+    suspend fun edit(id: String, change: (Recognition) -> Recognition) = mutations.withLock {
+        val entity = repo.get(id) ?: return@withLock
+        val old = entity.recognition() ?: return@withLock
+        val r = change(old)
+        val updated = entity.copy(
+            displayPrimary = r.displayPrimary(), displaySecondary = r.displaySecondary(),
+            rawText = r.rawTextBlob(), rawJson = json.encodeToString(r),
+        )
+        repo.upsert(updated)
+        if (r !is Recognition.Note && dedupKey(r) != dedupKey(old)) {
+            val entry = repo.findDedupByHistoryId(id)
+            repo.forgetDedup(id)
+            if (entry != null && repo.findFreshDedup(dedupKey(r), 0) == null) {
+                repo.insertDedup(entry.copy(key = dedupKey(r)))
+            }
+        }
+        // Editing an upcoming reminder must not fire it early.
+        if (!updated.archived && updated.pinAt != null && updated.pinAt <= now()) {
+            updated.notificationId?.let { publisher.publish(updated, it, r, updated.codes().firstOrNull()) }
+        }
     }
 
     private fun computeEventTime(r: Recognition): Long? = when (r) {

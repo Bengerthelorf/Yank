@@ -38,4 +38,24 @@ class WorkPinScheduler(context: Context) : PinScheduler {
     override suspend fun cancelTodo(historyId: String) {
         wm.cancelUniqueWork("todo_pin_$historyId")
     }
+
+    override suspend fun cancelArchive(historyId: String) {
+        wm.cancelUniqueWork("pin_archive_$historyId")
+    }
+
+    override suspend fun cancelRefresh(historyId: String) {
+        wm.cancelUniqueWork("pin_refresh_$historyId")
+    }
+
+    override suspend fun scheduleRefresh(historyId: String, delay: Long, notificationId: Int) {
+        val request = OneTimeWorkRequestBuilder<PinRefreshWorker>()
+            .setInputData(Data.Builder()
+                .putString(PinRefreshWorker.KEY_HISTORY_ID, historyId)
+                .putInt(PinRefreshWorker.KEY_NOTIFICATION_ID, notificationId)
+                .build())
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+        // Append a successor without cancelling the worker currently publishing.
+        wm.enqueueUniqueWork("pin_refresh_$historyId", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
 }

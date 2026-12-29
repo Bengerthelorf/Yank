@@ -1,0 +1,48 @@
+{"group":"label","text":"热饮制作中\n取餐码：A356\n订单号 8379216","want":{"A356":"取餐"}}
+{"group":"label","text":"快递已到站\n取件码：2-5-0392\n请勿泄露","want":{"2-5-0392":"快递"}}
+{"group":"label","text":"请您稍等，前面还有 12 桌\n排队号 C042","want":{"C042":"排队"}}
+{"group":"label","text":"周三双人套餐\n兑换码 008941\n有效期至明天","want":{"008941":"券码"}}
+{"group":"label","text":"取 餐 号\nＢ ０２７\n燕麦拿铁","want":{"B027":"取餐"}}
+{"group":"label","text":"速递柜 收货成功\n取件号为 001980\n运单 372891206","want":{"001980":"快递"}}
+{"group":"label","text":"Queue No. 073\nWindow 06","want":{"073":"排队"}}
+{"group":"label","text":"Pickup code: X753\nOrder 018283","want":{"X753":"取餐"}}
+{"group":"label","text":"核销码\nK9TW82\n仅限本人使用","want":{"K9TW82":"券码"}}
+{"group":"label","text":"小桌 等位号#S093\n已等待 21 分钟","want":{"S093":"排队"}}
+{"group":"label","text":"Collection code: 91-207\nLocker 01","want":{"91-207":"快递"}}
+{"group":"label","text":"展览入场码：008165\n请在入口出示","want":{"008165":"券码"}}
+{"group":"context","text":"外带咖啡已做好，凭 J806 到吧台领取\n订单号 6812791","want":{"J806":"取餐"}}
+{"group":"context","text":"包裹已放到北门驿站，请报 3-6-1083 领取。","want":{"3-6-1083":"快递"}}
+{"group":"context","text":"小桌叫到 M029 了，请尽快到店，过号重排","want":{"M029":"排队"}}
+{"group":"context","text":"请向店员出示下方数字核销\n00867192\n优惠 25 元","want":{"00867192":"券码"}}
+{"group":"context","text":"L312\n凭此号至饮品区取餐\n小票 302000","want":{"L312":"取餐"}}
+{"group":"context","text":"东区快递柜\n输入 390587 取包裹\n单号 8206348","want":{"390587":"快递"}}
+{"group":"context","text":"前面还有 19 位，您的等位号码为 H559","want":{"H559":"排队"}}
+{"group":"context","text":"到店出示此券\n68003219\n待核销","want":{"68003219":"券码"}}
+{"group":"context","text":"出餐中\n您的取饮品号码是 D072\n手机尾号 0291","want":{"D072":"取餐"}}
+{"group":"context","text":"请用提件口令 15-21-3581 到快递站取出快件","want":{"15-21-3581":"快递"}}
+{"group":"context","text":"排位成功，您的号码是 A683\n预计等候 25 分钟","want":{"A683":"排队"}}
+{"group":"context","text":"凭 715823 换取门票一张\n订单编号 935006","want":{"715823":"券码"}}
+{"group":"negative","text":"您的登录验证码为 937185，请勿转发。","want":{}}
+{"group":"negative","text":"支付成功，合计 ¥38.90\n订单号 8234068","want":{}}
+{"group":"negative","text":"凭手机尾号 2675 领取，暂时未生成取餐码。","want":{}}
+{"group":"negative","text":"取件码 513090 已失效，请联系快递员","want":{}}
+{"group":"negative","text":"已退款\n取餐码：P279\n订单已取消","want":{}}
+{"group":"negative","text":"历史订单 已核销\n兑换码 096291","want":{}}
+{"group":"negative","text":"前面还有 38 桌，预计等待 70 分钟","want":{}}
+{"group":"negative","text":"运单号：YT9357198352\n预计明日送达","want":{}}
+{"group":"negative","text":"示例：取件码 000000\n请以收到的短信为准。","want":{}}
+{"group":"negative","text":"新消息 21 条\n今日步数 5680","want":{}}
+{"group":"negative","text":"取件码：13800000000\n请输入手机号码","want":{}}
+{"group":"negative","text":"取餐码：待生成\n预计 18:05 完成\n订单号 202139","want":{}}
+{"group":"mixed","text":"取餐码：B248\n取件码：05-17-0892","want":{"B248":"取餐","05-17-0892":"快递"}}
+{"group":"mixed","text":"取件码：3-0861\n取件码：3-0861\n取件码：4-1568","want":{"3-0861":"快递","4-1568":"快递"}}
+{"group":"mixed","text":"新排队号 R757\n旧排队号 R748 已作废","want":{"R757":"排队"}}
+{"group":"mixed","text":"请报 607912 取包裹\n客服电话 400998877\n订单号 827156","want":{"607912":"快递"}}
+{"group":"mixed","text":"取餐号：T193\n验证码 350991\n兑换码：76105","want":{"T193":"取餐","76105":"券码"}}
+{"group":"mixed","text":"请到店领取饮料\n取茶号 C016\n另一笔订单：取杯号 C021","want":{"C016":"取餐","C021":"取餐"}}
+{"group":"mixed","text":"昨日取件码 962051 已过期\n新包裹 取件码 986351","want":{"986351":"快递"}}
+{"group":"mixed","text":"前方 13 桌\n等位号：C192\n到店核销码：093551\n手机号尾号 1780","want":{"C192":"排队","093551":"券码"}}
+{"group":"mixed","text":"单号 529013\n凭 E083 到吧台取咖啡\n取件码：01-2037","want":{"E083":"取餐","01-2037":"快递"}}
+{"group":"mixed","text":"订单 85042194，取餐码 0150\n订单 85042198 已取消，取餐码 0151","want":{"0150":"取餐"}}
+{"group":"mixed","text":"Queue number 006\nPickup code M675\nCollection code 958284","want":{"006":"排队","M675":"取餐","958284":"快递"}}
+{"group":"mixed","text":"券码：053602193\n券码：059320845\n有效期 2030-01-01","want":{"053602193":"券码","059320845":"券码"}}

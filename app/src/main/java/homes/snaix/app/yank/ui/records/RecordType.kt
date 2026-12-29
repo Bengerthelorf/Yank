@@ -5,7 +5,7 @@ import homes.snaix.app.yank.R
 
 // Six recordable types. The seventh schema discriminator `notes` is
 // intentionally excluded — Notes live on a separate screen and never
-// participate in chip filtering or color theming.
+// participate in record filtering.
 enum class RecordType(
     val discriminator: String,
     @StringRes val labelRes: Int,

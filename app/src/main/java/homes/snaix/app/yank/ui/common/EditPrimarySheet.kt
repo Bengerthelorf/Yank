@@ -1,91 +1,198 @@
 package homes.snaix.app.yank.ui.common
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import android.content.Context
+import android.text.InputType
+import android.text.format.DateFormat
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
+import androidx.appcompat.widget.AppCompatButton
+import androidx.appcompat.widget.AppCompatEditText
+import androidx.picker.app.SeslDatePickerDialog
+import androidx.picker.app.SeslTimePickerDialog
+import homes.snaix.app.yank.MainActivity
 import homes.snaix.app.yank.R
 import homes.snaix.app.yank.data.db.HistoryEntity
+import homes.snaix.app.yank.domain.schema.Recognition
+import homes.snaix.app.yank.domain.schema.withPrimary
+import homes.snaix.app.yank.ui.records.RecordType
+import homes.snaix.app.yank.ui.theme.*
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-class EditPrimaryHost internal constructor(
-    val open: (HistoryEntity) -> Unit,
-    val Host: @Composable () -> Unit,
-)
+internal class Editor(private val context: Context) {
+    private val body = context.column().apply {
+        setPadding(context.dp(24), context.gap, context.dp(24), context.gap)
+    }
+    private val inputs = mutableListOf<AppCompatEditText>()
 
-@Composable
-fun rememberEditPrimaryHost(
-    onSave: (HistoryEntity, String) -> Unit,
-): EditPrimaryHost {
-    var target by remember { mutableStateOf<HistoryEntity?>(null) }
-    return EditPrimaryHost(
-        open = { target = it },
-        Host = {
-            target?.let { entity ->
-                EditPrimarySheet(
-                    initial = entity.displayPrimary,
-                    onDismiss = { target = null },
-                    onSave = { onSave(entity, it) },
-                )
+    fun hint(text: Int) = body.full(context.label(14, context.muted).apply { setText(text) })
+
+    fun field(label: Int, initial: String? = null, lines: Int = 1, secret: Boolean = false) =
+        AppCompatEditText(context).apply {
+            setHint(label)
+            setText(initial)
+            minimumHeight = context.touch
+            isSingleLine = lines == 1
+            minLines = lines
+            maxLines = maxOf(lines, if (lines > 1) 10 else 1)
+            if (secret) {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                isSaveEnabled = false
             }
-        },
-    )
-}
+            if (lines > 1) gravity = Gravity.START or Gravity.TOP
+            body.full(this, 6)
+            inputs.add(this)
+        }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EditPrimarySheet(
-    initial: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var value by remember { mutableStateOf(initial) }
+    fun choice(label: String, items: List<String>, initial: Int, onSelect: (Int) -> Unit) {
+        body.full(AppCompatButton(context).apply {
+            var index = initial
+            isAllCaps = false
+            minimumHeight = context.touch
+            text = items[index]
+            setOnClickListener {
+                AlertDialog.Builder(context).setTitle(label)
+                    .setSingleChoiceItems(items.toTypedArray(), index) { dialog, i ->
+                        index = i
+                        text = items[i]
+                        onSelect(i)
+                        dialog.dismiss()
+                    }.show()
+            }
+        }, 8)
+    }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                stringResource(R.string.edit_primary_header),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                stringResource(R.string.edit_primary_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(stringResource(R.string.edit_primary_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                Button(
-                    onClick = {
-                        onSave(value)
-                        onDismiss()
-                    },
-                    enabled = value.isNotBlank() && value != initial,
-                ) { Text(stringResource(R.string.action_save)) }
+    fun moment(initial: LocalDateTime, update: (LocalDateTime) -> Unit): View {
+        val fields = context.column()
+        body.full(fields)
+        var current = initial
+        fields.full(AppCompatButton(context).apply {
+            minimumHeight = context.touch
+            fun refresh() { text = current.toLocalDate().toString() }
+            refresh()
+            setOnClickListener {
+                SeslDatePickerDialog(context, { _, y, m, d ->
+                    current = current.with(LocalDate.of(y, m + 1, d))
+                    refresh()
+                    update(current)
+                }, current.year, current.monthValue - 1, current.dayOfMonth).show()
+            }
+        }, 8)
+        fields.full(AppCompatButton(context).apply {
+            minimumHeight = context.touch
+            fun refresh() { text = current.format(clockFormat) }
+            refresh()
+            setOnClickListener {
+                SeslTimePickerDialog(context, { _, hour, minute ->
+                    current = current.with(LocalTime.of(hour, minute))
+                    refresh()
+                    update(current)
+                }, current.hour, current.minute, DateFormat.is24HourFormat(context)).show()
+            }
+        }, 8)
+        return fields
+    }
+
+    fun show(title: Int, accept: Int = R.string.action_save, save: () -> Boolean) {
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(title)
+            .setView(ScrollView(context).apply { addView(body) })
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(accept, null).create()
+        dialog.setOnShowListener {
+            val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            confirm.setOnClickListener { if (save()) dialog.dismiss() }
+            inputs.lastOrNull()?.takeIf { it.maxLines == 1 }?.apply {
+                imeOptions = (imeOptions and EditorInfo.IME_MASK_ACTION.inv()) or EditorInfo.IME_ACTION_DONE
+                setOnEditorActionListener { _, action, _ ->
+                    if (action == EditorInfo.IME_ACTION_DONE) { confirm.performClick(); true } else false
+                }
             }
         }
+        dialog.show()
+    }
+}
+
+internal fun AppCompatEditText.value() = text.toString().trim()
+internal fun AppCompatEditText.invalid(message: Int): Boolean {
+    error = context.getString(message)
+    requestFocus()
+    return false
+}
+
+internal fun MainActivity.editPrimary(item: HistoryEntity) = with(Editor(this)) {
+    hint(R.string.edit_primary_hint)
+    val field = field(R.string.edit_primary_label, item.displayPrimary)
+    show(R.string.action_edit) {
+        val value = field.value()
+        if (value.isBlank()) return@show field.invalid(R.string.field_required)
+        di.appScope.launch { di.router.edit(item.id) { it.withPrimary(value) } }
+        true
+    }
+}
+
+internal fun MainActivity.newCode() = with(Editor(this)) {
+    val types = listOf(RecordType.Pickup, RecordType.Express, RecordType.Queue, RecordType.Voucher, RecordType.Ticket)
+    var kind = types.first()
+    lateinit var code: AppCompatEditText
+    lateinit var source: AppCompatEditText
+    lateinit var schedule: View
+    choice(getString(R.string.code_type), types.map { getString(it.labelRes) }, 0) {
+        kind = types[it]
+        val ticket = kind == RecordType.Ticket
+        code.setHint(if (ticket) R.string.ticket_title else R.string.code_value)
+        source.setHint(if (ticket) R.string.ticket_venue else R.string.code_source)
+        schedule.isVisible = ticket
+    }
+    code = field(R.string.code_value)
+    source = field(R.string.code_source)
+    var start = LocalDateTime.now().plusHours(1).withSecond(0).withNano(0)
+    schedule = moment(start) { start = it }.apply { isVisible = false }
+    show(R.string.action_new_code, R.string.action_pin_now) {
+        val number = code.value()
+        val origin = source.value().ifBlank { null }
+        if (number.isBlank()) return@show code.invalid(R.string.field_required)
+        if (kind == RecordType.Ticket && !start.isAfter(LocalDateTime.now())) {
+            return@show code.invalid(R.string.future_required)
+        }
+        saveManual(when (kind) {
+            RecordType.Ticket -> Recognition.Ticket(title = number, store = origin,
+                date = start.toLocalDate().toString(), time = start.format(clockFormat))
+            RecordType.Queue -> Recognition.Queue(number = number, store = origin)
+            RecordType.Express -> Recognition.Express(number = number, station = origin)
+            RecordType.Pickup -> Recognition.Pickup(number = number, store = origin)
+            else -> Recognition.Voucher(number = number, store = origin)
+        })
+        true
+    }
+}
+
+private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+
+internal fun MainActivity.newReminder() = with(Editor(this)) {
+    val title = field(R.string.reminder_title)
+    var whenToRemind = LocalDateTime.now().plusHours(1).withSecond(0).withNano(0)
+    moment(whenToRemind) { whenToRemind = it }
+    var lead = 0
+    val leads = listOf(0, 5, 15, 30, 60)
+    choice(getString(R.string.reminder_lead), leads.map {
+        if (it == 0) getString(R.string.remind_on_time) else getString(R.string.remind_before, it)
+    }, 0) { lead = leads[it] }
+    show(R.string.action_new_reminder) {
+        if (title.value().isBlank()) return@show title.invalid(R.string.field_required)
+        if (!whenToRemind.isAfter(LocalDateTime.now())) return@show title.invalid(R.string.future_required)
+        saveManual(Recognition.Todo(title.value(), whenToRemind.toLocalDate().toString(),
+            whenToRemind.format(clockFormat), lead))
+        true
     }
 }

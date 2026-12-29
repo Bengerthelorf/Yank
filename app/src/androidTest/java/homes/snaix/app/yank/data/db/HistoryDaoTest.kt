@@ -72,6 +72,25 @@ class HistoryDaoTest {
         assertThat(dao.getById("new")).isNotNull()
     }
 
+    @Test fun sharedScreenshotOutlivesOldestSiblingAndStaleDedupIsRemoved() = runTest {
+        dao.upsert(sample("old", archived = true, archiveAt = 100).copy(screenshotPath = "shared.png"))
+        dao.upsert(sample("later", archiveAt = 200).copy(screenshotPath = "shared.png"))
+        dedup.insert(DedupEntity("old-key", 2012, "old", 1))
+        assertThat(dao.expireAndFindUnusedImages(101)).isEmpty()
+        assertThat(dedup.findByHistoryId("old")).isNull()
+        assertThat(dao.getById("later")?.screenshotPath).isEqualTo("shared.png")
+        dao.setArchived("later")
+        assertThat(dao.expireAndFindUnusedImages(201)).containsExactly("shared.png")
+    }
+
+    @Test fun literalSearchDoesNotTreatUserPunctuationAsWildcards() = runTest {
+        dao.upsert(sample("offer").copy(rawText = "50% A_B"))
+        dao.upsert(sample("other").copy(rawText = "A3B"))
+        for (query in listOf("%", "_", "a_b")) {
+            assertThat(dao.observeActivePinHistory(null, query).first().map { it.id }).containsExactly("offer")
+        }
+    }
+
     private fun sample(
         id: String = "x",
         type: String = "取餐",

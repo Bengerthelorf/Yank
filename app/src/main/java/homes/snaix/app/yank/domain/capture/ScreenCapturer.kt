@@ -13,6 +13,7 @@ import android.os.HandlerThread
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -27,20 +28,21 @@ class ScreenCapturer(private val context: Context) {
         val handler = Handler(handlerThread.looper)
 
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        var virtualDisplay: VirtualDisplay? = null
+        val virtualDisplay = AtomicReference<VirtualDisplay?>()
         val cleaned = AtomicBoolean(false)
 
         // Idempotent. Concurrent listener-fire and coroutine-cancellation can both call this.
         fun cleanup() {
             if (!cleaned.compareAndSet(false, true)) return
-            try { virtualDisplay?.release() } catch (_: Exception) {}
+            try { virtualDisplay.getAndSet(null)?.release() } catch (_: Exception) {}
             try { reader.close() } catch (_: Exception) {}
             handlerThread.quitSafely()
         }
 
         reader.setOnImageAvailableListener({ r ->
-            val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
+            if (cleaned.get()) return@setOnImageAvailableListener
             try {
+                val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
                 // Build the bitmap with image still open; close image FIRST so its buffer slot
                 // is returned before we tear down the ImageReader in cleanup().
                 val cropped: Bitmap = try {
@@ -66,12 +68,15 @@ class ScreenCapturer(private val context: Context) {
         }, handler)
 
         try {
-            virtualDisplay = projection.createVirtualDisplay(
+            val display = projection.createVirtualDisplay(
                 "yank_capture",
                 width, height, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader.surface, null, handler,
-            )
+            ) ?: error("No virtual display")
+            virtualDisplay.set(display)
+            // A frame can arrive on the handler thread before createVirtualDisplay returns.
+            if (cleaned.get()) virtualDisplay.getAndSet(null)?.release()
         } catch (e: Exception) {
             cleanup()
             cont.resumeWithException(e)

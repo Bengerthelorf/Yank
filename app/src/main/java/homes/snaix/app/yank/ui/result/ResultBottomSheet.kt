@@ -1,71 +1,86 @@
 package homes.snaix.app.yank.ui.result
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import android.widget.ImageView
+import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.AppCompatCheckBox
+import homes.snaix.app.yank.MainActivity
 import homes.snaix.app.yank.R
-import homes.snaix.app.yank.YankApp
 import homes.snaix.app.yank.domain.capture.PipelineOutcome
+import homes.snaix.app.yank.ui.common.ImageImport
+import homes.snaix.app.yank.ui.notes.noteEditor
+import homes.snaix.app.yank.ui.records.RecordType
+import homes.snaix.app.yank.domain.schema.type
+import homes.snaix.app.yank.domain.schema.displayPrimary
+import homes.snaix.app.yank.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ResultBottomSheetHost() {
-    val app = LocalContext.current.applicationContext as YankApp
-    val outcomes = app.di.captureOutcomes
-    var current by remember { mutableStateOf<PipelineOutcome?>(null) }
-
-    LaunchedEffect(outcomes) {
-        outcomes.collect { o ->
-            // Show sheet only on parse / transport failure; success silently writes to history
-            if (o is PipelineOutcome.ParseFailure || o is PipelineOutcome.TransportFailure) {
-                current = o
-            }
+internal fun MainActivity.showFailure(problem: PipelineOutcome.Failure, importer: ImageImport): AlertDialog {
+    val prompt = AlertDialog.Builder(this).setTitle(R.string.result_recognize_failed)
+        .setMessage(problem.message)
+        .setOnCancelListener { importer.clear() }
+        .setNegativeButton(R.string.action_cancel) { _, _ -> importer.clear() }
+    if (problem.message == R.string.capture_no_api_key) {
+        prompt.setPositiveButton(R.string.tab_settings) { _, _ ->
+            importer.clear()
+            selectTab(R.id.settings)
+        }
+    } else {
+        prompt.setPositiveButton(R.string.action_retry) { _, _ -> importer.process() }
+    }
+    if (!problem.draft.isNullOrBlank()) {
+        prompt.setNeutralButton(R.string.action_save_as_notes) { _, _ ->
+            importer.clear()
+            noteEditor(draft = problem.draft)
         }
     }
+    return prompt.show()
+}
 
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val outcome = current ?: return
-
-    ModalBottomSheet(onDismissRequest = { current = null }, sheetState = state) {
-        Column(Modifier.padding(24.dp)) {
-            Text(stringResource(R.string.result_recognize_failed), style = MaterialTheme.typography.titleMedium)
-            when (outcome) {
-                is PipelineOutcome.ParseFailure -> {
-                    Text(stringResource(R.string.result_parse_failure_message), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-                    Text(outcome.raw.take(800), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { current = null }) { Text(stringResource(R.string.action_discard)) }
-                        TextButton(onClick = { current = null }) { Text(stringResource(R.string.action_save_as_notes)) }
-                        Button(onClick = { current = null }) { Text(stringResource(R.string.action_retry)) }
-                    }
-                }
-                is PipelineOutcome.TransportFailure -> {
-                    Text(stringResource(R.string.result_transport_failure_message, outcome.error.toString()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-                        Button(onClick = { current = null }) { Text(stringResource(R.string.action_ok)) }
-                    }
-                }
-                else -> Unit
-            }
+internal fun MainActivity.showReview(item: PipelineOutcome.Review, importer: ImageImport): AlertDialog {
+    // The preview shares the in-memory bitmap. No file or permission is retained on cancel.
+    val body = column().apply { setPadding(dp(24), gap, dp(24), 0) }
+    val previewHeight = minOf(resources.displayMetrics.heightPixels / 4, dp(196))
+    body.full(ImageView(this).apply {
+        contentDescription = getString(R.string.screenshot)
+        minimumHeight = touch
+        adjustViewBounds = true
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        maxHeight = previewHeight
+        setImageBitmap(item.image)
+        background = rounded(radius = 12)
+        clipToOutline = true
+        setOnClickListener {
+            maxHeight = if (maxHeight == previewHeight) Int.MAX_VALUE else previewHeight
+            requestLayout()
         }
+    })
+    val dialog = AlertDialog.Builder(this).setTitle(R.string.review_codes)
+        .setView(ScrollView(this).apply { addView(body) })
+        .setPositiveButton(R.string.action_save) { _, _ -> importer.confirm(item) }
+        .setNegativeButton(R.string.action_cancel) { _, _ -> importer.clear() }
+        .setOnCancelListener { importer.clear() }
+        .create()
+    fun update() {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = item.selected.any { it }
     }
+    item.items.forEachIndexed { i, record ->
+        val label = RecordType.fromDiscriminator(record.type)?.labelRes
+        val kind = if (label == null) record.type else getString(label)
+        val summary = "$kind  ·  " + record.displayPrimary()
+        body.full(AppCompatCheckBox(this).apply {
+            text = if (i < item.matches.size) summary else getString(R.string.model_proposed, summary)
+            textSize = 17f
+            setTextColor(ink)
+            minimumHeight = touch
+            setPaddingRelative(gap, gap, 0, gap)
+            isChecked = item.selected[i]
+            setOnCheckedChangeListener { _, checked ->
+                item.selected[i] = checked
+                update()
+            }
+        }, if (i == 0) 8 else 0)
+    }
+    dialog.show()
+    update()
+    return dialog
 }

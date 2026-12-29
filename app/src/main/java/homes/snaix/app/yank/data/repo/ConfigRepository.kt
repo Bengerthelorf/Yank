@@ -6,12 +6,15 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import homes.snaix.app.yank.BuildConfig
 import homes.snaix.app.yank.Defaults
 import homes.snaix.app.yank.data.prefs.ConfigStore
 import homes.snaix.app.yank.data.prefs.ConfigStore.Keys
 import homes.snaix.app.yank.data.prefs.EncryptedKeyStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 
 data class VlmConfigSnapshot(
@@ -26,15 +29,22 @@ class ConfigRepository(
     private val store: ConfigStore,
     private val keyStore: EncryptedKeyStore,
 ) {
-    fun observeVlmConfig(): Flow<VlmConfigSnapshot> = combine(
-        store.stringFlow(Keys.BASE_URL, Defaults.BASE_URL),
-        store.stringFlow(Keys.MODEL, Defaults.MODEL),
-        store.stringFlow(Keys.SYSTEM_PROMPT, Defaults.SYSTEM_PROMPT),
-    ) { base, model, prompt ->
-        VlmConfigSnapshot(base, model, keyStore.getApiKey(), prompt)
-    }
+    fun observeVlmConfig(): Flow<VlmConfigSnapshot> = store.preferences.map { data ->
+        val url = data[Keys.BASE_URL] ?: Defaults.BASE_URL
+        VlmConfigSnapshot(url, data[Keys.MODEL] ?: Defaults.MODEL,
+            keyStore.getApiKey(url), data[Keys.SYSTEM_PROMPT] ?: Defaults.SYSTEM_PROMPT)
+    }.flowOn(Dispatchers.IO)
 
     suspend fun snapshot(): VlmConfigSnapshot = observeVlmConfig().first()
+
+    fun modelRepository() = store.stringFlow(Keys.MODEL_REPO, BuildConfig.MODEL_REPO)
+    suspend fun setModelRepository(ref: String) = store.setString(Keys.MODEL_REPO, ref)
+    fun codeModelEnabled() = store.boolFlow(Keys.CODE_MODEL, true)
+    suspend fun setCodeModelEnabled(enabled: Boolean) = store.setBool(Keys.CODE_MODEL, enabled)
+
+    fun cloudRecognition() = store.boolFlow(Keys.CLOUD, false)
+    suspend fun setCloudRecognition(enabled: Boolean) = store.setBool(Keys.CLOUD, enabled)
+    suspend fun setProvider(url: String, model: String) = store.setProvider(url, model)
 
     fun screenshotRetention(): Flow<Boolean> =
         store.boolFlow(Keys.SCREENSHOT_RETENTION, Defaults.SCREENSHOT_RETENTION_DEFAULT)
@@ -45,23 +55,18 @@ class ConfigRepository(
     fun archiveRetentionDays(): Flow<Int> =
         store.intFlow(Keys.ARCHIVE_RETENTION_DAYS, Defaults.ARCHIVE_RETENTION_DAYS_DEFAULT)
 
-    suspend fun setBaseUrl(value: String) = store.setString(Keys.BASE_URL, value)
-    suspend fun setModel(value: String) = store.setString(Keys.MODEL, value)
     suspend fun setSystemPrompt(value: String) = store.setString(Keys.SYSTEM_PROMPT, value)
     suspend fun resetSystemPrompt() = store.setString(Keys.SYSTEM_PROMPT, Defaults.SYSTEM_PROMPT)
     suspend fun setScreenshotRetention(b: Boolean) = store.setBool(Keys.SCREENSHOT_RETENTION, b)
     suspend fun setLockHide(b: Boolean) = store.setBool(Keys.LOCK_HIDE, b)
     suspend fun setArchiveRetentionDays(d: Int) = store.setInt(Keys.ARCHIVE_RETENTION_DAYS, d)
 
-    fun setApiKey(value: String?) = keyStore.setApiKey(value)
+    fun setApiKey(base: String, value: String?) = keyStore.setApiKey(base, value)
 
-    /**
-     * UI locale tag. "system" → follow system locale; otherwise a BCP-47 tag like "zh-CN" or "en".
-     * Stored separately from system per-app locale because we want it to survive AppCompat's
-     * round-trip and re-apply on cold start (the per-app locale survives, but reading the
-     * "system" sentinel value back lets the picker UI restore its selection).
-     */
-    fun localeTag(): Flow<String> = store.stringFlow(Keys.LOCALE, "system")
+    fun localeTag(): Flow<String> = if (Build.VERSION.SDK_INT >= 33) {
+        val locale = context.getSystemService(LocaleManager::class.java)?.applicationLocales?.get(0)
+        kotlinx.coroutines.flow.flowOf(locale?.toLanguageTag() ?: "system")
+    } else store.stringFlow(Keys.LOCALE, "system")
 
     suspend fun setLocaleTag(tag: String) {
         store.setString(Keys.LOCALE, tag)
@@ -77,7 +82,7 @@ class ConfigRepository(
         /**
          * Apply the locale tag. On API 33+ uses the system [LocaleManager] (which is what
          * triggers the platform's Activity recreation); falls back to AppCompat's backport
-         * on older devices. minSdk = 29.
+         * on older devices. minSdk = 26.
          */
         fun applyLocaleTag(context: Context, tag: String) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

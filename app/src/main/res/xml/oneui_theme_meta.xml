@@ -1,0 +1,5 @@
+<ThemeMetaData FormatVersion="1.3" GuideVersion="1.4">
+    <AppMetaData Name="Yank" TargetApi="26" TargetPackageName="homes.snaix.app.yank" VersionCode="3" VersionName="0.1.2">
+        <Include RefName="SESL" />
+    </AppMetaData>
+</ThemeMetaData>

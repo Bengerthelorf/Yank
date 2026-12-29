@@ -8,14 +8,14 @@
     <string name="tab_reminders">Reminders</string>
     <string name="tab_settings">Settings</string>
     <string name="capture_locked">Unlock the screen and try again</string>
-    <string name="capture_no_api_key">Configure an API key first</string>
+    <string name="capture_no_api_key">Set a key in Settings or choose on-device recognition.</string>
     <string name="capture_projection_revoked">Screen-cast permission revoked, please re-authorize</string>
     <string name="capture_projection_denied">Screen-recording permission was not granted</string>
     <string name="error_no_network">No network</string>
     <string name="error_api_key_invalid">Invalid API key</string>
     <string name="error_rate_limited">Rate-limited, retry shortly</string>
     <string name="error_timeout">Timed out, retry</string>
-    <string name="error_image_unreadable">Cannot read image</string>
+    <string name="error_image_unreadable">Your device cannot read this image. Try a screenshot, a PNG or a JPEG.</string>
     <string name="filter_all">All</string>
     <string name="filter_queue">Queue</string>
     <string name="filter_pickup">Pickup</string>
@@ -24,51 +24,51 @@
     <string name="filter_ticket">Ticket</string>
     <string name="filter_todo">Todo</string>
     <string name="filter_archived">Archived</string>
-    <string name="empty_records_title">Nothing recognized yet</string>
-    <string name="empty_records_subtitle">Add via gesture / control-center tile / image picker</string>
+    <string name="empty_records_title">No records yet</string>
+    <string name="empty_records_subtitle">Pick a screenshot or tap + to pin a code.</string>
     <string name="empty_notes_title">No notes yet</string>
-    <string name="empty_notes_subtitle">Items recognized as notes and hand-written notes appear here</string>
-    <string name="empty_reminders_title">All quiet</string>
-    <string name="empty_reminders_subtitle">Active pinned notifications and upcoming todos appear here</string>
+    <string name="empty_notes_subtitle">Save text here and pin it when you need it.</string>
+    <string name="empty_reminders_title">No reminders</string>
+    <string name="empty_reminders_subtitle">Pinned items and scheduled reminders appear here.</string>
     <string name="empty_todo_title">No todos</string>
     <string name="empty_todo_subtitle">Items recognized as todo will appear here</string>
     <string name="action_pin_now">Pin now</string>
     <string name="action_test_connection">Test connection</string>
     <string name="action_restore_default">Restore default</string>
-    <string name="action_add_qs_tile">Add to control center</string>
+    <string name="action_add_qs_tile">Add to Quick Settings</string>
 
     <!-- Recognition type display labels (UI surfaces; the JSON discriminators stay Chinese) -->
     <string name="type_label_queue">Queue</string>
     <string name="type_label_pickup">Pickup</string>
     <string name="type_label_voucher">Voucher</string>
-    <string name="type_label_express">Express</string>
+    <string name="type_label_express">Parcel</string>
     <string name="type_label_ticket">Ticket</string>
-    <string name="type_label_todo">Todo</string>
-    <string name="type_label_notes">Notes</string>
+    <string name="type_label_todo">To-do</string>
+    <string name="type_label_notes">Note</string>
 
     <!-- FAB / action labels -->
-    <string name="action_pick_image">Pick an image to recognize</string>
+    <string name="action_pick_image">Choose image</string>
     <string name="action_new_note">New note</string>
 
     <!-- Settings: API section -->
-    <string name="section_api">API</string>
+    <string name="section_api">Cloud service</string>
     <string name="settings_provider">Provider</string>
     <string name="settings_provider_custom">Custom</string>
     <string name="settings_model_tier">Model tier</string>
     <string name="settings_tier_fast">Fast</string>
     <string name="settings_tier_capable">Capable</string>
-    <string name="settings_api_key">API Key</string>
-    <string name="settings_base_url">Base URL</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_base_url">Service address</string>
     <string name="settings_model">Model</string>
     <string name="settings_model_edit_hint">Editing here switches to Custom</string>
     <string name="settings_advanced">Advanced</string>
     <string name="section_prompt">Prompt</string>
-    <string name="settings_system_prompt">System Prompt</string>
+    <string name="settings_system_prompt">Recognition instructions</string>
 
     <!-- Settings: behavior -->
-    <string name="section_behavior">Behavior</string>
-    <string name="settings_keep_screenshot">Keep screenshots</string>
-    <string name="settings_lock_hide">Hide sensitive info on lock screen</string>
+    <string name="section_behavior">Privacy and notifications</string>
+    <string name="settings_keep_screenshot">Keep original images</string>
+    <string name="settings_lock_hide">Hide on lock screen</string>
 
     <!-- Settings: language -->
     <string name="section_language">Language</string>
@@ -78,10 +78,10 @@
 
     <!-- Settings: connection test states -->
     <string name="test_running">Testing…</string>
-    <string name="test_ok">Connection OK</string>
+    <string name="test_ok">Connected</string>
     <string name="test_failed">Failed: %1$s</string>
     <string name="test_error_no_key">No API key configured</string>
-    <string name="test_error_bad_type">Returned type outside the allowed set</string>
+    <string name="test_error_bad_type">No supported items returned</string>
 
     <!-- Recognition progress -->
     <string name="recognize_in_flight">Recognizing…</string>
@@ -97,21 +97,21 @@
     <!-- Edit primary text sheet -->
     <string name="edit_primary_header">Edit</string>
     <string name="edit_primary_label">Primary value</string>
-    <string name="edit_primary_hint">Fix the recognized number / code / title here. Other fields stay as the model parsed them.</string>
+    <string name="edit_primary_hint">Only the number or title will change.</string>
 
     <!-- Edit note -->
     <string name="note_edit">Edit note</string>
 
     <!-- Detail screen -->
     <string name="detail_title">Detail</string>
-    <string name="detail_created_at">Captured %1$s</string>
+    <string name="detail_created_at">Added %1$s</string>
     <string name="detail_missing_title">Record not found</string>
     <string name="detail_missing_subtitle">It may have been deleted while you were elsewhere.</string>
 
     <!-- Swipe actions -->
     <string name="swipe_action_delete">Delete</string>
     <string name="swipe_action_archive">Archive</string>
-    <string name="swipe_action_pin">Live notification</string>
+    <string name="swipe_action_pin">Pin</string>
     <string name="section_swipe">Swipe gestures</string>
     <string name="settings_swipe_left">Swipe left</string>
     <string name="settings_swipe_right">Swipe right</string>
@@ -122,15 +122,15 @@
     <string name="snackbar_deleted">Deleted</string>
 
     <!-- Records empty states -->
-    <string name="empty_filter_title">No records for this filter</string>
-    <string name="empty_filter_subtitle">Tap the active chip again to clear it, or pick a different one.</string>
+    <string name="empty_filter_title">No matches</string>
+    <string name="empty_filter_subtitle">Try another search or category.</string>
 
     <!-- Result bottom sheet -->
     <string name="result_recognize_failed">Recognition failed</string>
-    <string name="result_parse_failure_message">Model response could not be parsed into the allowed type set.</string>
-    <string name="result_transport_failure_message">Network / call failed: %1$s</string>
+    <string name="result_parse_failure_message">Could not read the recognition result.</string>
+    <string name="result_transport_failure_message">Could not connect. Check your network and provider settings.</string>
     <string name="action_discard">Discard</string>
-    <string name="action_save_as_notes">Save as notes</string>
+    <string name="action_save_as_notes">Save as note</string>
     <string name="action_retry">Retry</string>
     <string name="action_ok">OK</string>
 
@@ -156,4 +156,104 @@
     <!-- Foreground service notification -->
     <string name="fg_ready_title">Yank ready</string>
     <string name="fg_ready_text">Use the gesture / control-center tile to recognize</string>
+
+    <string name="back">Back</string>
+    <string name="search">Search</string>
+    <string name="screenshot">Original image</string>
+    <string name="copied">Copied</string>
+    <string name="copy_item">Copy %1$s</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_new_code">Add a code or ticket</string>
+    <string name="action_new_reminder">New reminder</string>
+    <string name="reminder_title">What to remember</string>
+    <string name="reminder_lead">Reminder time</string>
+    <string name="remind_on_time">At the event time</string>
+    <string name="remind_before">%1$d min before</string>
+    <string name="future_required">Choose a time in the future</string>
+    <string name="field_required">Enter a value</string>
+    <string name="code_type">Code type</string>
+    <string name="code_value">Number or code</string>
+    <string name="code_source">Store or pickup point (optional)</string>
+    <string name="clear_filter">Show all</string>
+    <string name="show_code">Enlarge QR code</string>
+    <string name="ticket_gate">Gate %1$s</string>
+    <string name="ticket_carriage">Car %1$s</string>
+    <string name="ticket_seat">Seat %1$s</string>
+    <string name="delete_title">Delete this item?</string>
+    <string name="delete_description">“%1$s” and its reminder will be removed.</string>
+    <string name="archived_time">Archived · %1$s</string>
+    <string name="remind_time">Reminder at %1$s</string>
+    <string name="event_time">Starts %1$s</string>
+    <string name="note_saved">Note saved</string>
+    <string name="reminder_saved">Reminder scheduled</string>
+    <string name="reminder_expired">The time has passed. Saved to Archive.</string>
+    <string name="notification_blocked">Saved. Notifications are off.</string>
+    <string name="notification_settings">Notifications</string>
+    <string name="live_updates">Live updates</string>
+    <string name="enabled">On</string>
+    <string name="disabled">Off</string>
+    <string name="section_recognition">Capture and recognition</string>
+    <string name="recognition_mode">Recognition method</string>
+    <string name="local_mode">On device · Codes, tickets and QR codes</string>
+    <string name="cloud_mode">Cloud recognition</string>
+    <string name="cloud_notice">Images and detected codes will be sent to the provider you select. Its API fees may apply. You can switch back to on-device recognition at any time.</string>
+    <string name="action_continue">Continue</string>
+    <string name="shortcut_tip">Recognize the screen from Quick Settings or by holding the app icon.</string>
+    <string name="lock_tip">Hide pinned content on the lock screen and in live updates.</string>
+    <string name="screenshot_tip">Save new images with their records on this device.</string>
+    <string name="section_general">General</string>
+    <string name="key_set">Saved for this address</string>
+    <string name="test_notice">Sends a sample image to the selected provider. API fees may apply.</string>
+    <string name="invalid_endpoint">Enter an HTTPS address without credentials or query parameters</string>
+    <string name="reset_prompt_confirm">Restore the original recognition instructions?</string>
+    <string name="tile_exists">Tile already added</string>
+    <string name="tile_manual">Open Quick Settings, tap Edit and drag Recognize into the active tiles.</string>
+    <string name="local_no_code">No usable codes or tickets found. Try a clearer image, include the ticket date and time, or add it manually.</string>
+    <string name="local_reader_failed">Could not read text on this device. Try again or add the code manually.</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_mode">Mode</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_dark">Dark</string>
+    <string name="system_colors">Use system colors</string>
+    <string name="system_colors_hint">Turn off to use the default blue.</string>
+    <string name="samsung_colors_hint">One UI manages the current color palette.</string>
+    <string name="about_yank">About Yank</string>
+    <string name="design_title">Interface design</string>
+    <string name="design_body">Scroll up to collapse the title. Tap a record to see its details or use the copy button on the right. Touch and hold for more actions. Change swipe gestures in Settings.</string>
+    <string name="model_assistance">On-device suggestions</string>
+    <string name="model_tip">Qwen 0.5B suggests codes in images and screen captures. Select and save them to pin.</string>
+    <string name="review_screen_note">Review suggestions within 2 minutes. Nothing has been saved.</string>
+    <string name="review_open_app">Open the app within 2 minutes to review. Nothing has been saved.</string>
+    <string name="review_expired">These suggestions expired. Capture the screen again.</string>
+    <string name="review_codes">Select codes to save</string>
+    <string name="model_proposed">%1$s (suggested)</string>
+    <string name="ticket_title">Train, flight or ticket name</string>
+    <string name="ticket_venue">Route or venue (optional)</string>
+    <string name="ticket_board_time">Boarding %1$s</string>
+    <string name="ticket_flight_time">Departure %1$s</string>
+    <string name="share_title">Recognize this image on this device?</string>
+    <string name="share_message">Images shared from other apps are processed locally. Detected codes and tickets will be saved and pinned.</string>
+    <string name="share_action">Recognize</string>
+    <string name="import_busy">Wait for the current image to finish.</string>
+    <string name="model_download">Offline code model</string>
+    <string name="model_ready">Qwen 0.5B and inference engine installed · About 315 MiB</string>
+    <string name="model_progress">Downloading and verifying · %1$d%%</string>
+    <string name="model_waiting">Waiting for unmetered network and storage. Tap to pause.</string>
+    <string name="model_paused">Paused · %1$d%%</string>
+    <string name="model_optional">Basic recognition is ready. Optional download of about 293 MiB.</string>
+    <string name="model_engine_missing">Model ready. Tap to add the inference engine (about 13 MiB).</string>
+    <string name="model_engine_explanation">Keep your existing model and download only ONNX Runtime (about 13 MiB) from Sniax/Yank-0.5B-ONNX on an unmetered network. Basic recognition works without it.</string>
+    <string name="model_storage_error">Check available storage and try again.</string>
+    <string name="model_invalid">Verification failed. Basic recognition remains available. Tap to retry.</string>
+    <string name="model_missing">Check the public repository name and revision.</string>
+    <string name="model_disconnected">Download interrupted. Tap to retry.</string>
+    <string name="model_resume">Resume</string>
+    <string name="model_remove">Remove model</string>
+    <string name="model_remove_note">Remove the model, inference engine and partial downloads? Records, images and basic recognition will stay available.</string>
+    <string name="model_fetch">Download</string>
+    <string name="model_pause">Pause download</string>
+    <string name="model_pause_note">Keep downloaded files so you can resume later.</string>
+    <string name="model_explanation">Download Qwen 0.5B and ONNX Runtime from Hugging Face on an unmetered network (about 293 MiB). Choose the model repository below. The engine always comes from Sniax/Yank-0.5B-ONNX. Images and recognized text stay on your device.</string>
+    <string name="model_repo_hint">owner/repository</string>
+    <string name="model_repo_error">Enter owner/repository with an optional 40-character commit ID.</string>
 </resources>

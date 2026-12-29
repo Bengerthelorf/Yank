@@ -14,6 +14,9 @@ private val Context.dataStore by preferencesDataStore("yank_config")
 class ConfigStore(private val context: Context) {
 
     object Keys {
+        val MODEL_REPO = stringPreferencesKey("local_selector_repo")
+        val CODE_MODEL = booleanPreferencesKey("code_model")
+        val CLOUD = booleanPreferencesKey("cloud_recognition")
         val BASE_URL = stringPreferencesKey("base_url")
         val MODEL = stringPreferencesKey("model")
         val SYSTEM_PROMPT = stringPreferencesKey("system_prompt")
@@ -25,6 +28,8 @@ class ConfigStore(private val context: Context) {
         val SWIPE_RIGHT = stringPreferencesKey("swipe_right")
     }
 
+    val preferences get() = context.dataStore.data
+
     fun stringFlow(key: androidx.datastore.preferences.core.Preferences.Key<String>, default: String): Flow<String> =
         context.dataStore.data.map { it[key] ?: default }
 
@@ -33,6 +38,13 @@ class ConfigStore(private val context: Context) {
 
     fun intFlow(key: androidx.datastore.preferences.core.Preferences.Key<Int>, default: Int): Flow<Int> =
         context.dataStore.data.map { it[key] ?: default }
+
+    suspend fun setProvider(url: String, model: String) {
+        context.dataStore.edit {
+            it[Keys.BASE_URL] = url
+            it[Keys.MODEL] = model
+        }
+    }
 
     suspend fun setString(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) {
         context.dataStore.edit { it[key] = value }

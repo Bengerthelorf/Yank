@@ -1,0 +1,24 @@
+{"group":"label","text":"园区食堂 西窗口\n取餐号 F091\n午市套餐","want":{"F091":"取餐"}}
+{"group":"label","text":"快递代收提醒\n取件码 12-06-9013\n请尽快领取","want":{"12-06-9013":"快递"}}
+{"group":"label","text":"等位号 N216\n小桌 前面还有 12 桌","want":{"N216":"排队"}}
+{"group":"label","text":"周末展览\n入场码 72003519\n北一门入场","want":{"72003519":"券码"}}
+{"group":"label","text":"外卖自取\n取餐码 0037\n订单号 113482","want":{"0037":"取餐"}}
+{"group":"label","text":"图书到站\n取货码 604228\n寄存至周五","want":{"604228":"快递"}}
+{"group":"label","text":"Service counter\nQueue number R406\nFloor 1","want":{"R406":"排队"}}
+{"group":"label","text":"本周通兑\n兑换码 H8LK71\n有效期至月底","want":{"H8LK71":"券码"}}
+{"group":"context","text":"冰茶已做好啦\n请报 Y726 来吧台自提","want":{"Y726":"取餐"}}
+{"group":"context","text":"炸鸡套餐出炉\n持 Q115 至三号窗口取走","want":{"Q115":"取餐"}}
+{"group":"context","text":"您的包裹在社区西柜\n请用 083764 打开柜门","want":{"083764":"快递"}}
+{"group":"context","text":"代收点来件\n凭号 6-28-5312 领包裹","want":{"6-28-5312":"快递"}}
+{"group":"context","text":"正在候位中\n请留意广播呼叫 C572","want":{"C572":"排队"}}
+{"group":"context","text":"排号成功\n当前叫到 B132\n您的号码 B140","want":{"B140":"排队"}}
+{"group":"context","text":"持此凭证到前台验券\n70162937\n单人体验一次","want":{"70162937":"券码"}}
+{"group":"context","text":"到店后向收银员出示\n633419\n核验本次优惠","want":{"633419":"券码"}}
+{"group":"negative","text":"本次登录验证码 856271\n仅用于身份验证","want":{}}
+{"group":"negative","text":"快件运输中\n运单号 SF6573292156","want":{}}
+{"group":"negative","text":"订单已取消\n取餐码 5107\n原路返回","want":{}}
+{"group":"negative","text":"门店营业时间 08:30\n座机 56702921","want":{}}
+{"group":"mixed","text":"取餐码 A808\n取餐码 A809\n甜度 微糖","want":{"A808":"取餐","A809":"取餐"}}
+{"group":"mixed","text":"取件码 30641\n取件码 30642 已取件\n取件码 30644","want":{"30641":"快递","30644":"快递"}}
+{"group":"mixed","text":"排队号 V117\n候位赠饮\n兑换码 9216740","want":{"V117":"排队","9216740":"券码"}}
+{"group":"mixed","text":"取件码 04-8721\n另一个包裹请凭 620939 开柜","want":{"04-8721":"快递","620939":"快递"}}

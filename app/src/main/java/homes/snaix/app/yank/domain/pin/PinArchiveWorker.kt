@@ -9,9 +9,8 @@ class PinArchiveWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val historyId = inputData.getString(KEY_HISTORY_ID) ?: return Result.failure()
         val notificationId = inputData.getInt(KEY_NOTIFICATION_ID, -1)
-        val app = applicationContext as YankApp
-        if (notificationId > 0) app.di.pinPublisher.cancel(notificationId)
-        app.di.historyRepo.setArchived(historyId)
+        if (notificationId < 0) return Result.failure()
+        (applicationContext as YankApp).di.router.stop(historyId, archive = true, expectedId = notificationId, automatic = true)
         return Result.success()
     }
     companion object {

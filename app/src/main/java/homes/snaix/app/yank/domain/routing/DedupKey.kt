@@ -14,7 +14,7 @@ fun dedupKey(r: Recognition): String = when (r) {
         TicketSubType.TRAIN   -> "票券|火车|${r.trainNo.orEmpty()}|${r.trainDate.orEmpty()}"
         TicketSubType.FLIGHT  -> "票券|航班|${r.flightNo.orEmpty()}|${r.departDate.orEmpty()}"
         TicketSubType.MOVIE   -> "票券|电影|${r.movie.orEmpty()}|${r.date.orEmpty()}|${r.time.orEmpty()}"
-        TicketSubType.GENERIC -> "票券|通用|${r.store.orEmpty()}|${r.date.orEmpty()}|${r.time.orEmpty()}"
+        TicketSubType.GENERIC -> "票券|通用|${r.title ?: r.store.orEmpty()}|${r.date.orEmpty()}|${r.time.orEmpty()}"
     }
     is Recognition.Todo -> "待办|${r.title}|${r.date}|${r.time}"
     is Recognition.Note -> UUID.randomUUID().toString()  // notes never dedup

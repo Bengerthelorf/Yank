@@ -12,13 +12,17 @@ class HistoryRetentionWorker(ctx: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val app = applicationContext as YankApp
         val days = app.di.configRepo.archiveRetentionDays().first()
+        if (days <= 0) return Result.success()
         val cutoff = System.currentTimeMillis() - days * TimeUnit.DAYS.toMillis(1)
-        val toDelete = app.di.database.historyDao().observeArchived(null).first()
-            .filter { it.archiveAt < cutoff }
-        toDelete.forEach { entry ->
-            entry.screenshotPath?.let { runCatching { File(it).delete() } }
+        val directory = File(app.filesDir, "screenshots").canonicalFile
+        // A single capture can yield several rows with different retention windows.
+        // Only unlink a local image after the transaction has removed its last reference.
+        app.di.database.historyDao().expireAndFindUnusedImages(cutoff).forEach { path ->
+            runCatching {
+                val file = File(path).canonicalFile
+                if (file.parentFile == directory && file.isFile) file.delete()
+            }
         }
-        app.di.historyRepo.deleteArchivedBefore(cutoff)
         return Result.success()
     }
 }

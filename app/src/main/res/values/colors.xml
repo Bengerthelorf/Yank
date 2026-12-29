@@ -1,3 +1,4 @@
 <resources>
-    <color name="notif_pin">#FF005C5E</color>
+    <color name="app_accent">@color/sesl_primary_dark_color_light</color>
+    <color name="panel">@color/sesl_background_color_light</color>
 </resources>

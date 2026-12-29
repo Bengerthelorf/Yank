@@ -8,6 +8,7 @@ dev_docs/
 .idea/
 *.iml
 .gradle/
+.kotlin/
 local.properties
 captures/
 .cxx/
@@ -19,6 +20,12 @@ captures/
 *.apk
 *.aab
 
+# Local QA evidence, standalone model exports and training weights
+/artifacts/
+*.safetensors
+*.onnx
+__pycache__/
+
 # Logs / dumps
 *.log
 *.hprof
@@ -26,6 +33,8 @@ captures/
 # Keys / secrets (never commit)
 *.jks
 *.keystore
+*.p12
+*.pfx
 *.pem
 google-services.json
 .claude/

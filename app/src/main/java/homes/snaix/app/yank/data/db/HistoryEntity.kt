@@ -24,4 +24,8 @@ data class HistoryEntity(
     val archived: Boolean = false,
     @ColumnInfo(defaultValue = "SCREENSHOT") val source: Source = Source.SCREENSHOT,
     val tags: String = "",
+    // Independent of the dedup window. A later capture can take the same dedup key.
+    val notificationId: Int? = null,
+    val pinAt: Long? = null,
+
 )

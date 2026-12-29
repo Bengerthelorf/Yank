@@ -1,55 +1,52 @@
 package homes.snaix.app.yank.ui.records
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import homes.snaix.app.yank.ui.theme.LocalTypeColors
+import android.content.Context
+import com.google.android.material.tabs.TabLayout
+import homes.snaix.app.yank.ui.theme.touch
 
-@Composable
-fun FilterChipsRow(
-    selected: RecordFilter,
-    onSelected: (RecordFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val typeColors = LocalTypeColors.current
-    // Single ordered list of visible filters: all RecordType entries, plus Archived.
-    // RecordFilter.All is the implicit "no chip selected" state and is never rendered.
-    val visible: List<RecordFilter> = remember {
-        RecordType.entries.map<RecordType, RecordFilter> { RecordFilter.ByType(it) } +
-            RecordFilter.Archived
+internal class RecordTabs(context: Context, select: (RecordFilter) -> Unit) : TabLayout(context) {
+    private var filters = emptyList<RecordFilter>()
+    private var binding = false
+
+    init {
+        minimumHeight = context.touch
+        seslSetSubTabStyle()
+        tabGravity = GRAVITY_FILL
+        tabMode = SESL_MODE_FIXED_AUTO
+        addOnTabSelectedListener(object : OnTabSelectedListener {
+            override fun onTabSelected(tab: Tab) {
+                if (!binding) filters.getOrNull(tab.position)?.let(select)
+            }
+            override fun onTabReselected(tab: Tab) {
+                if (!binding && tab.position != 0) reset()
+            }
+            override fun onTabUnselected(tab: Tab) = Unit
+        })
     }
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        visible.forEach { f ->
-            val role = (f as? RecordFilter.ByType)?.let { typeColors.roleFor(it.type) }
-            FilterChip(
-                selected = selected == f,
-                onClick = {
-                    if (selected == f) onSelected(RecordFilter.All)
-                    else onSelected(f)
-                },
-                label = { Text(stringResource(f.labelRes)) },
-                colors = if (role != null) {
-                    FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = role.container,
-                        selectedLabelColor = role.onContainer,
-                    )
-                } else {
-                    FilterChipDefaults.filterChipColors()
-                },
-            )
+
+    // Keep the selected type while searching or archiving its last record.
+    fun bind(types: List<String>, selected: RecordFilter) {
+        val next = buildList {
+            add(RecordFilter.All)
+            RecordType.entries.forEach { type ->
+                val filter = RecordFilter.ByType(type)
+                if (type.discriminator in types || selected == filter) add(filter)
+            }
+            add(RecordFilter.Archived)
+        }
+        binding = true
+        try {
+            if (next != filters) {
+                filters = next
+                removeAllTabs()
+                filters.forEach { addTab(newTab().setText(it.labelRes), false) }
+            }
+            val index = filters.indexOf(selected).coerceAtLeast(0)
+            if (index != selectedTabPosition) selectTab(getTabAt(index))
+        } finally {
+            binding = false
         }
     }
+
+    fun reset() { if (tabCount > 0) selectTab(getTabAt(0)) }
 }

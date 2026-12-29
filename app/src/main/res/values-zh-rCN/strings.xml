@@ -8,14 +8,14 @@
     <string name="tab_reminders">提醒</string>
     <string name="tab_settings">设置</string>
     <string name="capture_locked">请解锁后重试</string>
-    <string name="capture_no_api_key">请先配置 API key</string>
+    <string name="capture_no_api_key">请先在设置中填写 API 密钥，或切换到本机识别。</string>
     <string name="capture_projection_revoked">录屏权限已撤销，请重新授权</string>
     <string name="capture_projection_denied">未授予录屏权限</string>
     <string name="error_no_network">无网络</string>
     <string name="error_api_key_invalid">API key 无效</string>
     <string name="error_rate_limited">速率限制，请稍后</string>
     <string name="error_timeout">超时，请重试</string>
-    <string name="error_image_unreadable">无法读取图片</string>
+    <string name="error_image_unreadable">系统无法读取这张图片，请尝试截图或使用 PNG、JPEG 图片</string>
     <string name="filter_all">全部</string>
     <string name="filter_queue">排队</string>
     <string name="filter_pickup">取餐</string>
@@ -24,18 +24,18 @@
     <string name="filter_ticket">票券</string>
     <string name="filter_todo">待办</string>
     <string name="filter_archived">归档</string>
-    <string name="empty_records_title">还没识别过任何东西</string>
-    <string name="empty_records_subtitle">敲背 / 控制中心磁贴 / 选图识别 都能添加</string>
+    <string name="empty_records_title">暂无记录</string>
+    <string name="empty_records_subtitle">选择截图识别，或点右上角的加号手动添加号码。</string>
     <string name="empty_notes_title">暂无笔记</string>
-    <string name="empty_notes_subtitle">识别为 notes 的项目和手写笔记都会在这里</string>
-    <string name="empty_reminders_title">现在很安静</string>
-    <string name="empty_reminders_subtitle">正在通知栏的 Pin 和即将开始的待办会显示在这里</string>
+    <string name="empty_notes_subtitle">记下重要内容，需要时可钉到通知栏。</string>
+    <string name="empty_reminders_title">暂无提醒</string>
+    <string name="empty_reminders_subtitle">已钉住的内容和即将开始的提醒会显示在这里。</string>
     <string name="empty_todo_title">暂无待办事项</string>
     <string name="empty_todo_subtitle">被识别为待办的项目将显示在这里</string>
-    <string name="action_pin_now">立即 Pin</string>
+    <string name="action_pin_now">立即钉住</string>
     <string name="action_test_connection">测试连接</string>
     <string name="action_restore_default">恢复默认</string>
-    <string name="action_add_qs_tile">添加到控制中心</string>
+    <string name="action_add_qs_tile">添加到快捷面板</string>
 
     <!-- Recognition type display labels (UI surfaces; the JSON discriminators stay Chinese) -->
     <string name="type_label_queue">排队</string>
@@ -44,30 +44,30 @@
     <string name="type_label_express">快递</string>
     <string name="type_label_ticket">票券</string>
     <string name="type_label_todo">待办</string>
-    <string name="type_label_notes">notes</string>
+    <string name="type_label_notes">笔记</string>
 
     <!-- FAB / action labels -->
     <string name="action_pick_image">选图识别</string>
     <string name="action_new_note">新建笔记</string>
 
     <!-- Settings: API section -->
-    <string name="section_api">API</string>
-    <string name="settings_provider">Provider</string>
+    <string name="section_api">云端服务</string>
+    <string name="settings_provider">服务商</string>
     <string name="settings_provider_custom">自定义</string>
     <string name="settings_model_tier">Model tier</string>
     <string name="settings_tier_fast">快</string>
     <string name="settings_tier_capable">准</string>
-    <string name="settings_api_key">API Key</string>
-    <string name="settings_base_url">Base URL</string>
-    <string name="settings_model">Model</string>
+    <string name="settings_api_key">API 密钥</string>
+    <string name="settings_base_url">服务地址</string>
+    <string name="settings_model">模型</string>
     <string name="settings_model_edit_hint">直接编辑会切换到「自定义」</string>
-    <string name="settings_advanced">高级 / Advanced</string>
+    <string name="settings_advanced">高级</string>
     <string name="section_prompt">Prompt</string>
-    <string name="settings_system_prompt">System Prompt</string>
+    <string name="settings_system_prompt">识别提示词</string>
 
     <!-- Settings: behavior -->
-    <string name="section_behavior">行为</string>
-    <string name="settings_keep_screenshot">截图保留</string>
+    <string name="section_behavior">隐私与通知</string>
+    <string name="settings_keep_screenshot">保留原图</string>
     <string name="settings_lock_hide">锁屏隐藏敏感信息</string>
 
     <!-- Settings: language -->
@@ -78,10 +78,10 @@
 
     <!-- Settings: connection test states -->
     <string name="test_running">测试中…</string>
-    <string name="test_ok">连接正常 ✓</string>
+    <string name="test_ok">连接正常</string>
     <string name="test_failed">失败：%1$s</string>
-    <string name="test_error_no_key">未填 API key</string>
-    <string name="test_error_bad_type">返回非闭枚举 type</string>
+    <string name="test_error_no_key">尚未设置 API 密钥</string>
+    <string name="test_error_bad_type">未返回可识别的内容</string>
 
     <!-- Recognition progress -->
     <string name="recognize_in_flight">正在识别…</string>
@@ -97,21 +97,21 @@
     <!-- Edit primary text sheet -->
     <string name="edit_primary_header">编辑</string>
     <string name="edit_primary_label">主要内容</string>
-    <string name="edit_primary_hint">修正识别得到的号码 / 编码 / 标题。其它字段保持模型原样。</string>
+    <string name="edit_primary_hint">仅修改号码或标题，其他信息保持不变。</string>
 
     <!-- Edit note -->
     <string name="note_edit">编辑笔记</string>
 
     <!-- Detail screen -->
     <string name="detail_title">详情</string>
-    <string name="detail_created_at">捕获于 %1$s</string>
+    <string name="detail_created_at">添加于 %1$s</string>
     <string name="detail_missing_title">记录已不存在</string>
     <string name="detail_missing_subtitle">可能在你离开时已被删除。</string>
 
     <!-- Swipe actions -->
     <string name="swipe_action_delete">删除</string>
     <string name="swipe_action_archive">归档</string>
-    <string name="swipe_action_pin">实时通知</string>
+    <string name="swipe_action_pin">钉住</string>
     <string name="section_swipe">滑动手势</string>
     <string name="settings_swipe_left">左滑</string>
     <string name="settings_swipe_right">右滑</string>
@@ -122,15 +122,15 @@
     <string name="snackbar_deleted">已删除</string>
 
     <!-- Records empty states -->
-    <string name="empty_filter_title">该筛选下没有记录</string>
-    <string name="empty_filter_subtitle">再次点击当前筛选可取消，或选择其它类型。</string>
+    <string name="empty_filter_title">没有匹配的内容</string>
+    <string name="empty_filter_subtitle">试试其他关键词或分类。</string>
 
     <!-- Result bottom sheet -->
     <string name="result_recognize_failed">识别失败</string>
-    <string name="result_parse_failure_message">模型返回内容无法解析为闭枚举 type。</string>
-    <string name="result_transport_failure_message">网络/调用失败：%1$s</string>
+    <string name="result_parse_failure_message">无法读取识别结果。</string>
+    <string name="result_transport_failure_message">连接失败，请检查网络和云端服务设置。</string>
     <string name="action_discard">丢弃</string>
-    <string name="action_save_as_notes">存为 notes</string>
+    <string name="action_save_as_notes">存为笔记</string>
     <string name="action_retry">重试</string>
     <string name="action_ok">好的</string>
 
@@ -156,4 +156,104 @@
     <!-- Foreground service notification -->
     <string name="fg_ready_title">Yank ready</string>
     <string name="fg_ready_text">点手势 / 控制中心磁贴 即可识别</string>
+
+    <string name="back">返回</string>
+    <string name="search">搜索</string>
+    <string name="screenshot">原图</string>
+    <string name="copied">已复制</string>
+    <string name="copy_item">复制 %1$s</string>
+    <string name="action_unpin">取消钉住</string>
+    <string name="action_new_code">添加号码或票券</string>
+    <string name="action_new_reminder">新建提醒</string>
+    <string name="reminder_title">提醒事项</string>
+    <string name="reminder_lead">提醒时间</string>
+    <string name="remind_on_time">准时提醒</string>
+    <string name="remind_before">提前 %1$d 分钟</string>
+    <string name="future_required">请选择将来的时间</string>
+    <string name="field_required">请填写内容</string>
+    <string name="code_type">号码类型</string>
+    <string name="code_value">号码或取件码</string>
+    <string name="code_source">店铺或驿站（选填）</string>
+    <string name="clear_filter">查看全部</string>
+    <string name="show_code">放大二维码</string>
+    <string name="ticket_gate">检票口 %1$s</string>
+    <string name="ticket_carriage">%1$s 车厢</string>
+    <string name="ticket_seat">座位 %1$s</string>
+    <string name="delete_title">删除这条记录？</string>
+    <string name="delete_description">将删除“%1$s”，并取消对应的提醒。</string>
+    <string name="archived_time">已归档 · %1$s</string>
+    <string name="remind_time">%1$s 提醒</string>
+    <string name="event_time">%1$s 开始</string>
+    <string name="note_saved">笔记已保存</string>
+    <string name="reminder_saved">已安排提醒</string>
+    <string name="reminder_expired">提醒时间已过，已存入归档</string>
+    <string name="notification_blocked">已保存，通知权限未开启</string>
+    <string name="notification_settings">通知</string>
+    <string name="live_updates">实时通知</string>
+    <string name="enabled">已开启</string>
+    <string name="disabled">已关闭</string>
+    <string name="section_recognition">添加与识别</string>
+    <string name="recognition_mode">识别方式</string>
+    <string name="local_mode">本机识别 · 号码、票券和二维码</string>
+    <string name="cloud_mode">云端识别</string>
+    <string name="cloud_notice">图片和识别出的码会发送给你选择的服务商，可能产生 API 费用。你可以随时切回本机识别。</string>
+    <string name="action_continue">继续</string>
+    <string name="shortcut_tip">下拉快捷面板或长按应用图标，即可识别屏幕内容。</string>
+    <string name="lock_tip">锁屏和实时通知中不显示号码、二维码和笔记。</string>
+    <string name="screenshot_tip">将新识别的原图随记录保存在本机。</string>
+    <string name="section_general">通用</string>
+    <string name="key_set">已为当前地址保存</string>
+    <string name="test_notice">向当前服务商发送示例图片，可能产生 API 费用。</string>
+    <string name="invalid_endpoint">请输入不含凭证和查询参数的 HTTPS 地址</string>
+    <string name="reset_prompt_confirm">将识别提示词恢复为默认内容？</string>
+    <string name="tile_exists">快捷按钮已添加</string>
+    <string name="tile_manual">下拉快捷面板，点编辑，将“上岛识别”拖入常用区域。</string>
+    <string name="local_no_code">没有找到可用的号码或票券。请确认图片清晰、票券包含日期和时间，或手动添加。</string>
+    <string name="local_reader_failed">本机文字识别失败，请重试或手动添加号码。</string>
+    <string name="appearance">外观</string>
+    <string name="appearance_mode">显示模式</string>
+    <string name="mode_light">浅色</string>
+    <string name="mode_dark">深色</string>
+    <string name="system_colors">使用系统配色</string>
+    <string name="system_colors_hint">关闭后使用默认蓝色。</string>
+    <string name="samsung_colors_hint">当前配色由 One UI 调色板管理。</string>
+    <string name="about_yank">关于上岛记</string>
+    <string name="design_title">界面设计</string>
+    <string name="design_body">向上滑动可收起大标题。点按记录查看详情，点右侧图标复制内容。长按可查看其他操作，左右滑动的功能可以在设置中更改。</string>
+    <string name="model_assistance">本机小模型辅助</string>
+    <string name="model_tip">用 Qwen 0.5B 补充图片或截屏中可能的号码。勾选并保存后才会钉住。</string>
+    <string name="review_screen_note">点按核对模型建议，2 分钟内有效。尚未保存。</string>
+    <string name="review_open_app">请在 2 分钟内打开应用核对号码，尚未保存。</string>
+    <string name="review_expired">建议已失效，请重新截屏。</string>
+    <string name="review_codes">选择要保存的号码</string>
+    <string name="model_proposed">%1$s（模型建议）</string>
+    <string name="ticket_title">车次、航班号或票券名称</string>
+    <string name="ticket_venue">路线或场地（选填）</string>
+    <string name="ticket_board_time">登机 %1$s</string>
+    <string name="ticket_flight_time">起飞 %1$s</string>
+    <string name="share_title">在本机识别这张图片？</string>
+    <string name="share_message">从其他应用分享的图片仅在本机处理。识别到的号码和票券会存入记录并钉住。</string>
+    <string name="share_action">识别</string>
+    <string name="import_busy">请等待当前图片处理完毕。</string>
+    <string name="model_download">离线号码模型</string>
+    <string name="model_ready">Qwen 0.5B 和推理引擎已安装，约 315 MiB</string>
+    <string name="model_progress">正在下载并校验 · %1$d%%</string>
+    <string name="model_waiting">等待非计费网络和可用空间，点按可暂停</string>
+    <string name="model_paused">已暂停 · %1$d%%</string>
+    <string name="model_optional">基础识别已可用。可选下载增强包，约 293 MiB</string>
+    <string name="model_engine_missing">模型已就绪，点按补充推理引擎，约 13 MiB</string>
+    <string name="model_engine_explanation">保留已有模型，仅从 Sniax/Yank-0.5B-ONNX 下载 ONNX Runtime 引擎（约 13 MiB）。仅使用非计费网络。无需下载也可使用基础识别。</string>
+    <string name="model_storage_error">请检查可用空间后重试</string>
+    <string name="model_invalid">文件校验失败，继续使用本机基础识别。点按可重试。</string>
+    <string name="model_missing">无法访问公开仓库，请检查名称或版本</string>
+    <string name="model_disconnected">下载中断，点按重试</string>
+    <string name="model_resume">继续下载</string>
+    <string name="model_remove">移除模型</string>
+    <string name="model_remove_note">移除模型、推理引擎和未完成的下载？记录、原图和基础识别会保留。</string>
+    <string name="model_fetch">下载</string>
+    <string name="model_pause">暂停下载</string>
+    <string name="model_pause_note">保留已下载的部分，下次可以继续。</string>
+    <string name="model_explanation">仅使用非计费网络从 Hugging Face 下载 Qwen 0.5B 和 ONNX Runtime（共约 293 MiB）。下方可选择模型仓库。引擎固定来自 Sniax/Yank-0.5B-ONNX。图片和识别内容留在本机。</string>
+    <string name="model_repo_hint">用户名或组织名/仓库名</string>
+    <string name="model_repo_error">请填写公开仓库名，可附加 40 位提交号</string>
 </resources>

@@ -6,7 +6,7 @@ object Defaults {
     const val TIMEOUT_SECONDS = 30
     const val DEDUP_WINDOW_MS = 30 * 60 * 1000L
     const val SCREENSHOT_RETENTION_DEFAULT = true
-    const val LOCK_HIDE_DEFAULT = false
+    const val LOCK_HIDE_DEFAULT = true
     const val TODO_DEFAULT_LEAD_MINUTES = 60
     const val ARCHIVE_RETENTION_DAYS_DEFAULT = 90
 
@@ -38,6 +38,6 @@ notes: title(短标题 4-12 字), body(2-4 句话的总结，抓主旨与关键�
 [{"type":"取餐","number":"A123","brand":"瑞幸","store":"街道口店","product":"生椰拿铁","price":"15"}]
 [{"type":"待办","title":"项目周会","date":"2026-05-09","time":"14:00","pinLeadMinutes":30,"location":"会议室3"}]
 [{"type":"票券","trainNo":"G123","fromStation":"北京","toStation":"上海","trainDate":"2026-05-15","trainDepartTime":"08:00","trainArrivalTime":"13:00","carriageNo":"08","trainSeatNo":"16F","gate":"一层","price":"553"}]
-[{"type":"notes","title":"M3E 设计要点","body":"截图是 Material 3 Expressive 的设计指南，强调动态形状和情感色彩。重点是 cookie 形状与 wavy divider 等 expressive 组件的使用场景。"}]
+[{"type":"notes","title":"图书馆借阅规则","body":"借书时需要出示借阅证。归还可使用二楼的自助机器。"}]
 """
 }

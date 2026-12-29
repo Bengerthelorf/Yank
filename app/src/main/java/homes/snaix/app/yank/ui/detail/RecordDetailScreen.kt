@@ -1,221 +1,169 @@
 package homes.snaix.app.yank.ui.detail
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import android.os.Bundle
+import android.text.format.DateUtils
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
+import androidx.core.widget.NestedScrollView
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.oneuiproject.oneui.R as Oui
+import homes.snaix.app.yank.MainActivity
 import homes.snaix.app.yank.R
-import homes.snaix.app.yank.YankApp
 import homes.snaix.app.yank.data.db.HistoryEntity
-import homes.snaix.app.yank.ui.common.EmptyState
-import homes.snaix.app.yank.ui.common.ScreenshotImage
-import homes.snaix.app.yank.ui.common.rememberCopyEntity
+import homes.snaix.app.yank.domain.pin.QrRenderer
+import homes.snaix.app.yank.domain.schema.*
+import homes.snaix.app.yank.ui.common.*
 import homes.snaix.app.yank.ui.records.RecordType
-import homes.snaix.app.yank.ui.theme.LocalTypeColors
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import homes.snaix.app.yank.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@Composable
-fun RecordDetailScreen(
-    entityId: String,
-    onBack: () -> Unit,
-) {
-    val app = LocalContext.current.applicationContext as YankApp
-    val vm: RecordDetailViewModel = viewModel(factory = viewModelFactory {
-        initializer { RecordDetailViewModel(app.di.historyRepo, app.di.deletedBus, app.di.appScope, entityId) }
-    })
-    val state by vm.state.collectAsState()
-    val copy = rememberCopyEntity()
+class RecordDetailScreen : Fragment() {
+    private val host get() = requireActivity() as MainActivity
 
-    when (val s = state) {
-        DetailState.Loading -> Box(modifier = Modifier.fillMaxSize())
-        DetailState.Missing -> {
-            LaunchedEffect(Unit) { onBack() }
-            EmptyState(
-                icon = Icons.Outlined.History,
-                title = stringResource(R.string.detail_missing_title),
-                subtitle = stringResource(R.string.detail_missing_subtitle),
-            )
-        }
-        is DetailState.Loaded -> Loaded(
-            entity = s.entity,
-            onCopy = { copy(s.entity) },
-            onArchive = if (s.entity.type != "notes") {
-                {
-                    vm.archive()
-                    onBack()
+    override fun onCreateView(inflater: LayoutInflater, parent: ViewGroup?, state: Bundle?): View =
+        NestedScrollView(host).apply { addView(host.column()) }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val body = (view as NestedScrollView).getChildAt(0) as LinearLayout
+        val vm = ViewModelProvider(this, viewModelFactory {
+            initializer { RecordDetailViewModel(host.di.historyRepo, requireNotNull(requireArguments().getString("id"))) }
+        })[RecordDetailViewModel::class.java]
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                vm.record.collectLatest { entity ->
+                    body.removeAllViews()
+                    if (entity == null) {
+                        body.full(EmptyState(host).apply {
+                            show(Oui.drawable.ic_oui_recent, R.string.detail_missing_title,
+                                R.string.detail_missing_subtitle, R.string.back, host::leaveDetail)
+                        })
+                    } else render(entity, body)
                 }
-            } else null,
-            onDelete = {
-                vm.delete()
-                onBack()
-            },
-        )
+            }
+        }
     }
-}
 
-@Composable
-private fun Loaded(
-    entity: HistoryEntity,
-    onCopy: () -> Unit,
-    onArchive: (() -> Unit)?,
-    onDelete: () -> Unit,
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item { TypeChipRow(entity) }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        entity.displayPrimary,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    entity.displaySecondary?.takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    private suspend fun render(item: HistoryEntity, body: LinearLayout) = with(host) {
+        val side = maxOf(dp(16), (resources.displayMetrics.widthPixels - dp(640)) / 2)
+        body.setPadding(side, gap, side, dp(28))
+        val type = RecordType.fromDiscriminator(item.type)
+        val record = item.recognition()
+        val main = column().apply {
+            background = rounded()
+            setPadding(dp(20), dp(20), dp(20), dp(12))
+        }
+        body.full(main)
+        main.full(label(15, accent, true).apply {
+            text = listOfNotNull(typeTitle(type), getString(R.string.filter_archived).takeIf { item.archived })
+                .joinToString(" · ")
+        })
+        main.full(label(if (item.displayPrimary.length <= 12) 34 else 22, bold = true).apply {
+            text = item.displayPrimary
+            setTextIsSelectable(true)
+        }, 6)
+        val notes = record as? Recognition.Note
+        val description = if (notes != null) listOfNotNull(
+            notes.body?.takeUnless { it == item.displayPrimary },
+            listOfNotNull(notes.date, notes.time).joinToString(" ").ifBlank { null }
+        ) else listOfNotNull(item.displaySecondary, record?.moreInfo())
+        description.filter { it.isNotBlank() }.forEach { value ->
+            main.full(label(17, if (notes == null) muted else ink).apply {
+                text = value
+                setTextIsSelectable(true)
+            }, 8)
+        }
+        if (record is Recognition.Ticket) item.eventTime?.let {
+            main.full(label(16, accent).apply {
+                text = DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+            }, 8)
+        }
+        val tools = LinearLayout(this)
+        fun action(image: Int, title: Int, click: () -> Unit) {
+            tools.addView(iconButton(image, title, click), LinearLayout.LayoutParams(0, touch, 1f))
+        }
+        action(Oui.drawable.ic_oui_copy_outline, R.string.action_copy) { copyEntity(item) }
+        if (item.pinAt != null && item.pinAt <= System.currentTimeMillis()) {
+            action(Oui.drawable.ic_oui_pin_off, R.string.action_unpin) {
+                di.appScope.launch { di.router.stop(item.id, archive = false) }
+            }
+        } else {
+            action(Oui.drawable.ic_oui_pin_outline, R.string.action_pin_now) { applyAction(item, SwipeAction.Pin) }
+        }
+        if (!item.archived && type != null) {
+            action(Oui.drawable.ic_oui_inbox_outline, R.string.action_archive) { applyAction(item, SwipeAction.Archive) }
+        }
+        action(Oui.drawable.ic_oui_more, R.string.action_menu_title) { showActions(item) }
+        main.full(tools, 12)
+
+        item.codes().forEach { code ->
+            val bitmap = withContext(Dispatchers.Default) { runCatching { QrRenderer.render(code, 720) }.getOrNull() }
+            if (bitmap != null) {
+                val qr = ImageView(this).apply {
+                    contentDescription = getString(R.string.show_code)
+                    setImageBitmap(bitmap)
+                    adjustViewBounds = true
+                    maxWidth = dp(280)
+                    maxHeight = dp(280)
+                    setOnClickListener {
+                        AlertDialog.Builder(context).setView(ImageView(context).apply {
+                            adjustViewBounds = true
+                            setImageBitmap(bitmap)
+                        }).show()
                     }
                 }
-            }
-            entity.screenshotPath?.let { path ->
-                item {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(0.7f),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        ScreenshotImage(
-                            path = path,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),
-                        )
-                    }
-                }
-            }
-            item {
-                Text(
-                    text = stringResource(
-                        R.string.detail_created_at,
-                        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(entity.createdAt)),
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                body.addView(qr, LinearLayout.LayoutParams(-2, -2).apply {
+                    topMargin = dp(16)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                })
             }
         }
-        ActionBar(
-            onCopy = onCopy,
-            onArchive = onArchive,
-            onDelete = onDelete,
-            modifier = Modifier.align(Alignment.BottomCenter),
+        item.screenshotPath?.let { path ->
+            body.full(screenshot(path, full = true).apply {
+                setOnClickListener {
+                    AlertDialog.Builder(context).setView(screenshot(path, full = true)).show()
+                }
+            }, 16)
+        }
+        body.full(label(14, muted).apply {
+            gravity = Gravity.CENTER
+            text = getString(R.string.detail_created_at, DateUtils.formatDateTime(context, item.createdAt,
+                DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME))
+        }, 16)
+    }
+
+    private fun Recognition.moreInfo(): String = when (this) {
+        is Recognition.Pickup -> listOfNotNull(product, price)
+        is Recognition.Queue -> listOfNotNull(price)
+        is Recognition.Voucher -> listOfNotNull(price)
+        is Recognition.Express -> listOfNotNull(brand, address?.takeIf { station != null }, tracking, remark)
+        is Recognition.Todo -> listOfNotNull(location, remark)
+        is Recognition.Ticket -> listOfNotNull(
+            gate?.let { getString(R.string.ticket_gate, it) }, theater,
+            boardingTime?.let { getString(R.string.ticket_board_time, it) },
+            departTime?.let { getString(R.string.ticket_flight_time, it) },
+            carriageNo?.let { getString(R.string.ticket_carriage, it) },
+            (trainSeatNo ?: seatNo ?: seats?.joinToString(", "))?.let { getString(R.string.ticket_seat, it) },
+            price,
         )
-    }
-}
+        is Recognition.Note -> emptyList()
+    }.joinToString(" · ")
 
-@Composable
-private fun TypeChipRow(entity: HistoryEntity) {
-    val typeColors = LocalTypeColors.current
-    val knownType = RecordType.fromDiscriminator(entity.type)
-    val role = if (knownType != null) typeColors.roleFor(knownType) else typeColors.notes
-    val typeLabel = when {
-        knownType != null    -> stringResource(knownType.labelRes)
-        entity.type == "notes" -> stringResource(R.string.type_label_notes)
-        else                 -> entity.type
-    }
-    AssistChip(
-        onClick = {},
-        label = { Text(typeLabel) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = role.container,
-            labelColor = role.onContainer,
-        ),
-    )
-}
-
-@Composable
-private fun ActionBar(
-    onCopy: () -> Unit,
-    onArchive: (() -> Unit)?,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
-            FilledTonalButton(onClick = onCopy) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_copy))
-            }
-            if (onArchive != null) {
-                FilledTonalButton(onClick = onArchive) {
-                    Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.action_archive))
-                }
-            }
-            FilledTonalButton(
-                onClick = onDelete,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-            ) {
-                Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_delete))
-            }
-        }
+    companion object {
+        fun newInstance(id: String) = RecordDetailScreen().apply { arguments = bundleOf("id" to id) }
     }
 }

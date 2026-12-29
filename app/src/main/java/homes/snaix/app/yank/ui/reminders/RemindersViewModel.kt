@@ -1,47 +1,32 @@
 package homes.snaix.app.yank.ui.reminders
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import homes.snaix.app.yank.data.db.HistoryEntity
 import homes.snaix.app.yank.data.repo.HistoryRepository
-import homes.snaix.app.yank.domain.routing.Router
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 
 data class RemindersUiState(
     val active: List<HistoryEntity>,
     val upcoming: List<HistoryEntity>,
 )
 
-class RemindersViewModel(
-    private val repo: HistoryRepository,
-    private val router: Router,
-    private val deletedBus: MutableSharedFlow<HistoryEntity>,
-) : ViewModel() {
-    val state: StateFlow<RemindersUiState> = repo.observeUpcoming(0L)
-        .map { all ->
-            val now = System.currentTimeMillis()
-            val (upcoming, active) = all.partition { (it.eventTime ?: 0L) > now + (60 * 60_000L) }
-            // v0.1 heuristic: items within 1h are "active", further out are "upcoming"
-            RemindersUiState(active, upcoming)
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RemindersUiState(emptyList(), emptyList()))
+internal fun remindersAt(items: List<HistoryEntity>, now: Long): RemindersUiState {
+    val (active, upcoming) = items.filter { !it.archived && it.pinAt != null && it.archiveAt > now }
+        .partition { requireNotNull(it.pinAt) <= now }
+    return RemindersUiState(active.sortedBy { it.eventTime ?: it.archiveAt }, upcoming.sortedBy { it.pinAt })
+}
 
-    fun delete(id: String) = viewModelScope.launch {
-        val entity = repo.get(id) ?: return@launch
-        repo.delete(id)
-        deletedBus.emit(entity)
+class RemindersViewModel(repo: HistoryRepository) : ViewModel() {
+    private val minute = flow {
+        while (true) {
+            val now = System.currentTimeMillis()
+            emit(now)
+            delay(60_000 - now % 60_000)
+        }
     }
-    fun archive(id: String) = viewModelScope.launch { repo.setArchived(id) }
-    fun repin(id: String) = viewModelScope.launch {
-        repo.get(id)?.let { router.repin(it) }
-    }
-    fun updatePrimary(entity: HistoryEntity, newPrimary: String) = viewModelScope.launch {
-        repo.updatePrimary(entity, newPrimary)
-        if (!entity.archived) repo.get(entity.id)?.let { router.repin(it) }
+    val state = combine(repo.observeReminders(), minute) { rows, time ->
+        remindersAt(rows, maxOf(time, System.currentTimeMillis()))
     }
 }

@@ -1,27 +1,18 @@
 package homes.snaix.app.yank.ui.common
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import android.content.Context
+import android.widget.ImageView
+import coil.load
+import coil.request.CachePolicy
+import homes.snaix.app.yank.R
+import homes.snaix.app.yank.ui.theme.rounded
 import java.io.File
 
-@Composable
-fun ScreenshotImage(
-    path: String,
-    modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
-) {
-    val context = LocalContext.current
-    AsyncImage(
-        model = ImageRequest.Builder(context)
-            .data(File(path))
-            .crossfade(true)
-            .build(),
-        contentDescription = null,
-        contentScale = contentScale,
-        modifier = modifier,
-    )
+internal fun Context.screenshot(path: String, full: Boolean = false) = ImageView(this).apply {
+    scaleType = if (full) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+    adjustViewBounds = full
+    contentDescription = getString(R.string.screenshot)
+    background = rounded(radius = 14)
+    clipToOutline = true
+    load(File(path)) { diskCachePolicy(CachePolicy.DISABLED) }
 }

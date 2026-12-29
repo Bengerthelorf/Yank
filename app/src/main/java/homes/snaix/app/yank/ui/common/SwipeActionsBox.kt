@@ -1,85 +1,55 @@
 package homes.snaix.app.yank.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import android.graphics.Canvas
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
+import homes.snaix.app.yank.data.db.HistoryEntity
+import homes.snaix.app.yank.ui.theme.*
 
-@Composable
-fun SwipeActionsBox(
-    leftAction: SwipeAction?,
-    rightAction: SwipeAction?,
-    onAction: (SwipeAction) -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    // Snap back; the row leaves via the underlying Flow when the action removes it.
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.EndToStart -> leftAction?.let(onAction)
-                SwipeToDismissBoxValue.StartToEnd -> rightAction?.let(onAction)
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-            false
-        },
-    )
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = rightAction != null,
-        enableDismissFromEndToStart = leftAction != null,
-        backgroundContent = {
-            when (state.dismissDirection) {
-                SwipeToDismissBoxValue.EndToStart -> leftAction?.let { ActionBackground(it, Arrangement.End) }
-                SwipeToDismissBoxValue.StartToEnd -> rightAction?.let { ActionBackground(it, Arrangement.Start) }
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-        },
-        modifier = modifier,
-    ) {
-        content()
+internal class SwipeActionsBox(
+    private val itemAt: (Int) -> HistoryEntity?,
+    private val apply: (HistoryEntity, SwipeAction) -> Unit,
+) : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+    var actions = SwipeActions(null, null)
+
+    override fun getSwipeDirs(list: RecyclerView, holder: RecyclerView.ViewHolder): Int {
+        val item = itemAt(holder.bindingAdapterPosition) ?: return 0
+        val left = if (actions.action(item, true) == null) 0 else ItemTouchHelper.LEFT
+        val right = if (actions.action(item, false) == null) 0 else ItemTouchHelper.RIGHT
+        return left or right
     }
-}
 
-@Composable
-private fun ActionBackground(action: SwipeAction, alignment: Arrangement.Horizontal) {
-    val (container, tint) = action.colors()
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(container)
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = alignment,
-    ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(24.dp),
-        )
+    override fun onMove(list: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder) = false
+
+    override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) {
+        val position = holder.bindingAdapterPosition
+        val item = itemAt(position) ?: return
+        holder.bindingAdapter?.notifyItemChanged(position)
+        actions.action(item, direction == ItemTouchHelper.LEFT)?.let { apply(item, it) }
     }
-}
 
-@Composable
-private fun SwipeAction.colors(): Pair<Color, Color> = when (this) {
-    SwipeAction.Delete -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-    SwipeAction.Archive -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-    SwipeAction.Pin -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    override fun onChildDraw(
+        c: Canvas, list: RecyclerView, holder: RecyclerView.ViewHolder, dx: Float, dy: Float,
+        actionState: Int, isCurrentlyActive: Boolean,
+    ) {
+        val view = holder.itemView
+        val item = itemAt(holder.bindingAdapterPosition)
+        if (dx != 0f && item != null) actions.action(item, dx < 0)?.let { action ->
+            with(view.context) {
+                val fill = if (action == SwipeAction.Delete) errorColor else accent
+                rounded(fill).apply {
+                    setBounds(view.left, view.top, view.right, view.bottom)
+                    draw(c)
+                }
+                val x = if (dx < 0) view.right - dp(34) else view.left + dp(34)
+                val y = (view.top + view.bottom) / 2
+                val half = dp(13)
+                icon(action.icon, foreground(fill))?.apply {
+                    setBounds(x - half, y - half, x + half, y + half)
+                    draw(c)
+                }
+            }
+        }
+        super.onChildDraw(c, list, holder, dx, dy, actionState, isCurrentlyActive)
+    }
 }

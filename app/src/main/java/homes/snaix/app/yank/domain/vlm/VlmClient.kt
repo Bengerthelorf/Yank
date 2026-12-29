@@ -99,6 +99,7 @@ class VlmClient(
 
     companion object {
         fun defaultHttpClient(): HttpClient = HttpClient {
+            followRedirects = false
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
             install(HttpTimeout) {
                 requestTimeoutMillis = 30.seconds.inWholeMilliseconds

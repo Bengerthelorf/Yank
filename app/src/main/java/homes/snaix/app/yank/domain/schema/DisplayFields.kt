@@ -9,7 +9,7 @@ fun Recognition.displayPrimary(): String = when (this) {
         TicketSubType.TRAIN -> trainNo.orEmpty()
         TicketSubType.FLIGHT -> flightNo.orEmpty()
         TicketSubType.MOVIE -> movie.orEmpty()
-        TicketSubType.GENERIC -> store ?: movie ?: time.orEmpty()
+        TicketSubType.GENERIC -> title ?: store ?: movie ?: time.orEmpty()
     }
     is Recognition.Todo -> title
     is Recognition.Note -> title ?: body?.lineSequence()?.firstOrNull()?.take(40).orEmpty()
@@ -24,7 +24,7 @@ fun Recognition.displaySecondary(): String? = when (this) {
         TicketSubType.TRAIN -> "${fromStation.orEmpty()} → ${toStation.orEmpty()}".takeIf { fromStation != null || toStation != null }
         TicketSubType.FLIGHT -> "${departureAirport.orEmpty()} → ${arrivalAirport.orEmpty()}".takeIf { departureAirport != null || arrivalAirport != null }
         TicketSubType.MOVIE -> store
-        TicketSubType.GENERIC -> listOfNotNull(date, time).joinToString(" ").ifEmpty { null }
+        TicketSubType.GENERIC -> if (title != null) store else listOfNotNull(date, time).joinToString(" ").ifEmpty { null }
     }
     is Recognition.Todo -> "$date $time"
     is Recognition.Note -> {
@@ -46,9 +46,9 @@ fun Recognition.withPrimary(newPrimary: String): Recognition = when (this) {
         TicketSubType.TRAIN   -> copy(trainNo = newPrimary)
         TicketSubType.FLIGHT  -> copy(flightNo = newPrimary)
         TicketSubType.MOVIE   -> copy(movie = newPrimary)
-        // Match displayPrimary's `store ?: movie ?: time` precedence so the
-        // edited field is the same one the sheet displayed as the initial value.
+        // Keep the original field for legacy tickets that predate an explicit title.
         TicketSubType.GENERIC -> when {
+            title != null -> copy(title = newPrimary)
             store != null -> copy(store = newPrimary)
             movie != null -> copy(movie = newPrimary)
             else          -> copy(time = newPrimary)
@@ -63,7 +63,11 @@ fun Recognition.rawTextBlob(): String = when (this) {
     is Recognition.Pickup  -> listOfNotNull(number, store, brand, product, price).joinToString(" ")
     is Recognition.Voucher -> listOfNotNull(number, store, price).joinToString(" ")
     is Recognition.Express -> listOfNotNull(number, brand, address, station, tracking, remark).joinToString(" ")
-    is Recognition.Ticket  -> listOfNotNull(trainNo, fromStation, toStation, flightNo, departureAirport, arrivalAirport, store, movie, date, time, gate).joinToString(" ")
+    is Recognition.Ticket  -> listOfNotNull(
+        trainNo, fromStation, toStation, trainDate, trainDepartTime, trainArrivalTime, carriageNo, trainSeatNo,
+        flightNo, departureAirport, arrivalAirport, departDate, boardingTime, departTime, arrivalTime, seatNo,
+        title, store, movie, date, time, gate, theater, seats?.joinToString(" ")
+    ).joinToString(" ")
     is Recognition.Todo    -> listOfNotNull(title, date, time, location, remark).joinToString(" ")
     is Recognition.Note    -> listOfNotNull(title, body, date, time).joinToString(" ")
 }

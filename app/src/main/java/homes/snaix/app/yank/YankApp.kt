@@ -15,7 +15,9 @@ import homes.snaix.app.yank.domain.pin.ChannelIds
 import homes.snaix.app.yank.domain.pin.HistoryRetentionWorker
 import homes.snaix.app.yank.trigger.CaptureActivity
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class YankApp : Application() {
@@ -31,13 +33,14 @@ class YankApp : Application() {
         registerCaptureShortcut()
     }
 
-    /**
-     * Reads the persisted locale tag synchronously and applies it via AppCompatDelegate.
-     * The DataStore read is one-shot at cold start so runBlocking is acceptable here.
-     */
+    // On Android 13+ the OS already applies the language at process start, including
+    // changes made outside the app. Never block the main thread waiting for DataStore.
     private fun applyPersistedLocale() {
-        val tag = runBlocking { di.configRepo.localeTag().first() }
-        ConfigRepository.applyLocaleTag(this, tag)
+        if (Build.VERSION.SDK_INT < 33) {
+            di.appScope.launch(Dispatchers.Main) {
+                ConfigRepository.applyLocaleTag(this@YankApp, di.configRepo.localeTag().first())
+            }
+        }
     }
 
     private fun ensureChannels() {

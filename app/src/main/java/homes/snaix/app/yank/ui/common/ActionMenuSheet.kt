@@ -1,162 +1,105 @@
 package homes.snaix.app.yank.ui.common
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import dev.oneuiproject.oneui.R as Oui
+import dev.oneuiproject.oneui.app.SemBottomSheetDialogFragment
+import homes.snaix.app.yank.MainActivity
 import homes.snaix.app.yank.R
 import homes.snaix.app.yank.data.db.HistoryEntity
+import homes.snaix.app.yank.ui.notes.noteEditor
+import homes.snaix.app.yank.ui.theme.*
 import kotlinx.coroutines.launch
 
-data class ActionMenuItem(
-    val icon: ImageVector,
-    val labelRes: Int,
-    val tint: Color? = null,
-    val onClick: () -> Unit,
-)
+/** Recover the current row by ID when the sheet is recreated. No screenshot or OCR data in arguments. */
+class ActionSheet : SemBottomSheetDialogFragment(R.layout.action_sheet) {
+    override fun getTheme() = R.style.YankSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ActionMenuSheet(
-    title: String,
-    items: List<ActionMenuItem>,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-
-    // Fire action first for immediate feedback, then suspend on hide() so
-    // the sheet animates out instead of vanishing when onDismiss nulls the trigger.
-    fun closeAfter(action: () -> Unit) {
-        action()
-        scope.launch {
-            sheetState.hide()
-            onDismiss()
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val host = requireActivity() as MainActivity
+        val dialog = requireDialog() as BottomSheetDialog
+        dialog.behavior.apply {
+            maxWidth = host.dp(600)
+            skipCollapsed = true
+            this.state = BottomSheetBehavior.STATE_EXPANDED
+        }
+        val body = view.findViewById<LinearLayout>(R.id.actions)
+        val title = view.findViewById<TextView>(R.id.action_title)
+        val id = requireNotNull(requireArguments().getString("history"))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val item = host.di.historyRepo.get(id)
+            if (item == null) {
+                dismissAllowingStateLoss()
+                return@launch
+            }
+            title.text = item.displayPrimary
+            populate(host, body, item)
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.padding(bottom = 16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            items.forEach { item ->
-                ActionRow(item) { closeAfter(item.onClick) }
+    private fun populate(host: MainActivity, body: LinearLayout, item: HistoryEntity) = with(host) {
+        fun add(image: Int, name: Int, danger: Boolean = false, onClick: () -> Unit) {
+            val color = if (danger) errorColor else ink
+            body.full(label(17, color).apply {
+                setText(name)
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = touch
+                setPaddingRelative(dp(24), dp(12), dp(24), dp(12))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(icon(image, color), null, null, null)
+                compoundDrawablePadding = dp(18)
+                feedback()
+                setOnClickListener {
+                    dismiss()
+                    onClick()
+                }
+            })
+        }
+        add(Oui.drawable.ic_oui_copy, R.string.action_copy) { copyEntity(item) }
+        add(Oui.drawable.ic_oui_edit, R.string.action_edit) {
+            if (item.type == "notes") noteEditor(item) else editPrimary(item)
+        }
+        if (item.pinAt != null && item.pinAt <= System.currentTimeMillis()) {
+            add(Oui.drawable.ic_oui_pin_off, R.string.action_unpin) {
+                di.appScope.launch { di.router.stop(item.id, archive = false) }
             }
+        } else add(Oui.drawable.ic_oui_pin_outline, R.string.action_pin_now) { applyAction(item, SwipeAction.Pin) }
+        if (item.type != "notes" && !item.archived) {
+            add(Oui.drawable.ic_oui_inbox_outline, R.string.action_archive) { applyAction(item, SwipeAction.Archive) }
+        }
+        add(Oui.drawable.ic_oui_delete_outline, R.string.action_delete, danger = true) {
+            applyAction(item, SwipeAction.Delete)
         }
     }
 }
 
-@Composable
-private fun ActionRow(item: ActionMenuItem, onTap: () -> Unit) {
-    val tint = item.tint ?: MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onTap)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start,
-    ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(20.dp))
-        Text(
-            text = stringResource(item.labelRes),
-            style = MaterialTheme.typography.bodyLarge,
-            color = tint,
-        )
-    }
+internal fun MainActivity.showActions(item: HistoryEntity) {
+    if (supportFragmentManager.isStateSaved || supportFragmentManager.findFragmentByTag("actions") != null) return
+    ActionSheet().apply { arguments = bundleOf("history" to item.id) }.show(supportFragmentManager, "actions")
 }
 
-class RecordActionMenu internal constructor(
-    val openMenu: (HistoryEntity) -> Unit,
-    val Host: @Composable () -> Unit,
-)
-
-@Composable
-fun rememberRecordActionMenu(
-    onCopy: (HistoryEntity) -> Unit,
-    onDelete: (HistoryEntity) -> Unit,
-    onEdit: ((HistoryEntity) -> Unit)? = null,
-    onArchive: ((HistoryEntity) -> Unit)? = null,
-): RecordActionMenu {
-    var target by remember { mutableStateOf<HistoryEntity?>(null) }
-    return RecordActionMenu(
-        openMenu = { target = it },
-        Host = {
-            val entity = target
-            if (entity != null) {
-                ActionMenuSheet(
-                    title = entity.displayPrimary,
-                    items = actionItemsFor(
-                        onCopy = { onCopy(entity) },
-                        onDelete = { onDelete(entity) },
-                        onEdit = onEdit?.let { fn -> { fn(entity) } },
-                        onArchive = onArchive?.let { fn -> { fn(entity) } },
-                    ),
-                    onDismiss = { target = null },
-                )
-            }
-        },
-    )
-}
-
-@Composable
-private fun actionItemsFor(
-    onCopy: () -> Unit,
-    onDelete: () -> Unit,
-    onEdit: (() -> Unit)?,
-    onArchive: (() -> Unit)?,
-): List<ActionMenuItem> = buildList {
-    add(ActionMenuItem(Icons.Outlined.ContentCopy, R.string.action_copy, onClick = onCopy))
-    if (onEdit != null) {
-        add(ActionMenuItem(Icons.Outlined.Edit, R.string.action_edit, onClick = onEdit))
+internal fun MainActivity.applyAction(item: HistoryEntity, action: SwipeAction) {
+    when (action) {
+        SwipeAction.Pin -> withNotifications(PinRequest.Repin(item.id))
+        SwipeAction.Archive -> {
+            di.appScope.launch { di.router.stop(item.id, archive = true) }
+            leaveDetail()
+        }
+        SwipeAction.Delete -> AlertDialog.Builder(this)
+            .setTitle(R.string.delete_title)
+            .setMessage(getString(R.string.delete_description, item.displayPrimary.take(80)))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_delete) { _, _ ->
+                di.appScope.launch { di.router.delete(item.id)?.let { di.deletedBus.emit(it) } }
+                leaveDetail()
+            }.show()
     }
-    if (onArchive != null) {
-        add(ActionMenuItem(Icons.Outlined.Archive, R.string.action_archive, onClick = onArchive))
-    }
-    add(
-        ActionMenuItem(
-            icon = Icons.Outlined.DeleteOutline,
-            labelRes = R.string.action_delete,
-            tint = MaterialTheme.colorScheme.error,
-            onClick = onDelete,
-        ),
-    )
 }

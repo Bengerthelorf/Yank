@@ -1,0 +1,11 @@
+<!-- SESL uses SupportMenuInflater from its own AppCompat artifact. These are top-level
+     destinations. Without always, SESL collapses all four into a single More item. -->
+<menu xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="AppCompatResource,AlwaysShowAction"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/records" android:title="@string/tab_records" android:icon="@drawable/ic_oui_recent_outline" app:showAsAction="always" />
+    <item android:id="@+id/notes" android:title="@string/tab_notes" android:icon="@drawable/ic_oui_notes" app:showAsAction="always" />
+    <item android:id="@+id/reminders" android:title="@string/tab_reminders" android:icon="@drawable/ic_oui_notification_outline" app:showAsAction="always" />
+    <item android:id="@+id/settings" android:title="@string/tab_settings" android:icon="@drawable/ic_oui_settings_outline" app:showAsAction="always" />
+</menu>

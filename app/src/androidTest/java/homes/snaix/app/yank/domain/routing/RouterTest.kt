@@ -77,9 +77,57 @@ class RouterTest {
         assertThat(scheduler.todoScheduled).hasSize(1)
     }
 
+    @Test fun sameIdSurvivesRefreshArchiveRestoreAndUndo() = runTest {
+        val router = router()
+        val qr = "https://example.test/one,two"
+        val event = router.route(listOf(Recognition.Pickup("A356")), null, listOf(qr), Source.MANUAL)
+            .single() as ResultEvent.PinPublished
+        val id = event.historyId
+        val nid = event.notificationId
+        router.refresh(id, nid)
+        assertThat(publisher.payloads).containsExactly(qr, qr)
+        router.stop(id, archive = true)
+        router.refresh(id, nid)
+        assertThat(publisher.cancelled).contains(nid)
+        assertThat(publisher.published).hasSize(2)
+        assertThat(repo.get(id)?.archived).isTrue()
+        router.repin(id)
+        assertThat(repo.get(id)?.archived).isFalse()
+        val snapshot = requireNotNull(router.delete(id))
+        assertThat(repo.get(id)).isNull()
+        assertThat(repo.findDedupByHistoryId(id)).isNull()
+        router.restore(snapshot)
+        assertThat(repo.findDedupByHistoryId(id)?.notificationId).isEqualTo(nid)
+        assertThat(publisher.published.last().second).isEqualTo(nid)
+        assertThat(publisher.payloads.last()).isEqualTo(qr)
+        router.stop(id, archive = false)
+        router.refresh(id, nid)
+        assertThat(repo.get(id)?.pinAt).isNull()
+        assertThat(publisher.published).hasSize(4)
+    }
+
+    @Test fun editingFutureReminderDoesNotFireAndManualPinOverridesSchedule() = runTest {
+        val router = router()
+        val todo = Recognition.Todo("整理资料", "2031-01-02", "13:20", pinLeadMinutes = 15)
+        val event = router.route(listOf(todo), null, emptyList(), Source.MANUAL)
+            .single() as ResultEvent.TodoScheduled
+        val id = event.historyId
+        router.edit(id) { todo.copy(title = "修改后的提醒") }
+        val item = requireNotNull(repo.get(id))
+        assertThat(item.pinAt).isEqualTo(event.pinTime)
+        assertThat(item.displayPrimary).isEqualTo("修改后的提醒")
+        assertThat(publisher.published).isEmpty()
+        router.repin(id)
+        assertThat(repo.get(id)?.pinAt).isEqualTo(fakeNow)
+        assertThat(publisher.published).hasSize(1)
+        assertThat(scheduler.todoCancelled).contains(id)
+        router.stop(id, archive = true, expectedId = -1)
+        assertThat(repo.get(id)?.archived).isFalse()
+    }
+
     @Test fun note_saves_to_history_only() = runTest {
         val event = router().route(
-            listOf(Recognition.Note(number = "hi")),
+            listOf(Recognition.Note(body = "hi")),
             null, emptyList(), Source.SCREENSHOT,
         )
         assertThat(event[0]).isInstanceOf(ResultEvent.NoteSaved::class.java)
@@ -91,7 +139,9 @@ class RouterTest {
 class FakePublisher : PinPublisher {
     val published = mutableListOf<Triple<String, Int, Recognition>>()
     val cancelled = mutableListOf<Int>()
+    val payloads = mutableListOf<String?>()
     override suspend fun publish(history: homes.snaix.app.yank.data.db.HistoryEntity, notificationId: Int, recognition: Recognition, payload: String?) {
+        payloads += payload
         published += Triple(history.id, notificationId, recognition)
     }
     override suspend fun cancel(notificationId: Int) { cancelled += notificationId }
@@ -107,5 +157,8 @@ class FakeScheduler : PinScheduler {
     override suspend fun scheduleTodoPin(historyId: String, pinTime: Long, notificationId: Int) {
         todoScheduled += Triple(historyId, pinTime, notificationId)
     }
+    override suspend fun cancelArchive(historyId: String) = Unit
+    override suspend fun cancelRefresh(historyId: String) = Unit
+    override suspend fun scheduleRefresh(historyId: String, delay: Long, notificationId: Int) = Unit
     override suspend fun cancelTodo(historyId: String) { todoCancelled += historyId }
 }

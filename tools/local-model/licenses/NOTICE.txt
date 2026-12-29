@@ -1,0 +1,9 @@
+Yank experimental offline classifier
+
+This model is a modified version of Qwen2.5-0.5B-Instruct (Qwen Team, Alibaba Cloud).
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+Four-bit conversion from mlx-community/Qwen2.5-0.5B-Instruct-4bit,
+revision a5339a4131f135d0fdc6a5c8b5bbed2753bbe0f3.
+Yank modifications include a synthetic-data LoRA adapter, a five-class output head, byte BPE
+tables, a precomputed fixed system prompt and an int4 ONNX graph for existing OCR spans.
+See LICENSE for the Apache License, version 2.0.
